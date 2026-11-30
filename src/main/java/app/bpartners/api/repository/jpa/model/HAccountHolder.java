@@ -64,14 +64,4 @@ public class HAccountHolder implements Serializable {
   private Integer townCode;
   private int prospectingPerimeter;
   private String otherConcernedEmail;
-
-  public String describeInfos() {
-    return "AccountHolder(id="
-        + this.getId()
-        + ",name="
-        + this.getName()
-        + ",email="
-        + this.getEmail()
-        + ")";
-  }
 }

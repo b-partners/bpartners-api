@@ -26,10 +26,6 @@ public class UserUpserted extends PojaEvent {
     return userId;
   }
 
-  public void setUserId(String userId) {
-    this.userId = userId;
-  }
-
   public UserUpserted email(String email) {
     this.email = email;
     return this;

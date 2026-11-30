@@ -1,11 +1,8 @@
 package app.bpartners.api.service.wms.imageSource;
 
-import static app.bpartners.api.service.wms.Tile.from;
 import static com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.ANY;
 
-import app.bpartners.api.model.AreaPicture;
 import app.bpartners.api.model.AreaPictureMapLayer;
-import app.bpartners.api.service.wms.ArcgisZoom;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import java.io.Serializable;
 import lombok.Builder;
@@ -46,42 +43,5 @@ public class TileExtenderRequestBody implements Serializable {
       case GEOSERVER_IGN -> GEOSERVER_IGN_NAME;
       case AIRBUS -> AIRBUS;
     };
-  }
-
-  public static TileExtenderRequestBody fromAreaPicture(AreaPicture areaPicture) {
-    double currentGeoPositionLongitude =
-        areaPicture.getCurrentGeoPosition().getLongitude() != null
-            ? areaPicture.getCurrentGeoPosition().getLongitude()
-            : areaPicture.getCurrentTile().getLongitude();
-    double currentGeoPositionLatitude =
-        areaPicture.getCurrentGeoPosition().getLatitude() != null
-            ? areaPicture.getCurrentGeoPosition().getLatitude()
-            : areaPicture.getCurrentTile().getLatitude();
-    int zoom = areaPicture.getArcgisZoom().getZoomLevel();
-    var currentLayer = areaPicture.getCurrentLayer();
-    String layer = currentLayer.getName();
-    String server = getSource(currentLayer);
-    log.info("Extended current layer={}", areaPicture.getCurrentLayer());
-    int zoomLevel = areaPicture.getArcgisZoom().getZoomLevel();
-    if (GEOSERVER_IGN_NAME.equals(server) || (AIRBUS.equals(server) && zoomLevel >= 20)) {
-      zoom = DEFAULT_MAX_IGN_AND_AIRBUS_ZOOM;
-    }
-    boolean isCropped = !areaPicture.isExtended();
-
-    var tile = from(currentGeoPositionLongitude, currentGeoPositionLatitude, ArcgisZoom.from(zoom));
-
-    return TileExtenderRequestBody.builder()
-        .x(tile.getX())
-        .y(tile.getY())
-        .z(zoom)
-        .layer(layer)
-        .server(server)
-        .latitude(areaPicture.getCurrentGeoPosition().getLatitude())
-        .longitude(areaPicture.getCurrentGeoPosition().getLongitude())
-        .isCropped(isCropped)
-        .shiftNb(areaPicture.getShiftNb())
-        .isOpaque(areaPicture.isOpaque())
-        .shiftDirection(areaPicture.getShiftDirection())
-        .build();
   }
 }

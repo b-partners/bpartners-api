@@ -34,4 +34,5 @@ public class S3MockedThirdParties extends S3FacadeIT {
   @MockBean protected StripeUpgradeService stripeUpgradeServiceMock;
   @MockBean protected EventProducer eventProducer;
   @MockBean protected StripeSubscriptionSyncService stripeSubscriptionSyncServiceMock;
+  @MockBean protected SubscriptionCalendarAlignmentService subscriptionCalendarAlignmentServiceMock;
 }

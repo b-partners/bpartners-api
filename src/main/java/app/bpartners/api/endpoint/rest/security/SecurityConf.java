@@ -903,6 +903,8 @@ public class SecurityConf {
   private static RequestMatcher apiBridgeEndpoints() {
     return new OrRequestMatcher(
         new AntPathRequestMatcher("/llm/toiture"),
+        new AntPathRequestMatcher("/map/layers", GET.name()),
+        new AntPathRequestMatcher("/map/layers/actual", GET.name()),
         new AntPathRequestMatcher("/geodata/geocode", GET.name()),
         new AntPathRequestMatcher("/geodata/lidar/caching/*", PUT.name()),
         new AntPathRequestMatcher("/geoserver/wms"),

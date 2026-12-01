@@ -30,6 +30,15 @@ public class BearerAuthFilter extends AbstractAuthenticationProcessingFilter {
   @Override
   public Authentication attemptAuthentication(
       HttpServletRequest request, HttpServletResponse response) {
+    var headerApiKey = request.getHeader(API_KEY_HEADER);
+    if (headerApiKey != null) {
+      // api key or token: a valid key is enough, and is not limited to the api bridge endpoints
+      try {
+        return authenticateWithApiKey(request, headerApiKey);
+      } catch (Exception ignored) {
+        // the bearer token may still be valid
+      }
+    }
     String bearer = request.getHeader(authHeader);
     try {
       if (bearer == null && verifyAntMatcher(request)) {
@@ -49,10 +58,14 @@ public class BearerAuthFilter extends AbstractAuthenticationProcessingFilter {
       if (apiKey == null && verifyAntMatcher(request)) {
         apiKey = firstParameterValue(request, API_KEY_QUERY_PARAMETER_NAME);
       }
-      var apiKeyToken = new UsernamePasswordAuthenticationToken(API_KEY_HEADER, apiKey);
-      apiKeyToken.setDetails(request);
-      return getAuthenticationManager().authenticate(apiKeyToken);
+      return authenticateWithApiKey(request, apiKey);
     }
+  }
+
+  private Authentication authenticateWithApiKey(HttpServletRequest request, String apiKey) {
+    var apiKeyToken = new UsernamePasswordAuthenticationToken(API_KEY_HEADER, apiKey);
+    apiKeyToken.setDetails(request);
+    return getAuthenticationManager().authenticate(apiKeyToken);
   }
 
   private static String firstParameterValue(HttpServletRequest request, String name) {

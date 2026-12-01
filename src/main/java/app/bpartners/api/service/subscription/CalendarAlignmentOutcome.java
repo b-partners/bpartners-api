@@ -1,0 +1,11 @@
+package app.bpartners.api.service.subscription;
+
+public enum CalendarAlignmentOutcome {
+  SKIPPED_NOT_ACTIVE,
+  SKIPPED_YEARLY,
+  SKIPPED_CANCELLATION_PENDING,
+  SKIPPED_MANAGED_BY_SCHEDULE,
+  SKIPPED_NOT_BILLED_ON_CALENDAR_MONTHS,
+  CANCELLED_AT_PERIOD_END,
+  SCHEDULED
+}

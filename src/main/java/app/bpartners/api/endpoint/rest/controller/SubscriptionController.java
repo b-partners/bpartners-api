@@ -4,6 +4,7 @@ import app.bpartners.api.endpoint.event.EventProducer;
 import app.bpartners.api.endpoint.event.model.ImmediateSubscriptionCancellationTriggered;
 import app.bpartners.api.endpoint.event.model.MonthlySubscriptionCreditGrantTriggered;
 import app.bpartners.api.endpoint.event.model.MonthlySubscriptionInvoiceTriggered;
+import app.bpartners.api.endpoint.event.model.SubscriptionCalendarAlignmentTriggered;
 import app.bpartners.api.endpoint.event.model.SubscriptionRemainingPeriodInvoiceTriggered;
 import app.bpartners.api.endpoint.event.model.SubscriptionTerminationTriggered;
 import app.bpartners.api.endpoint.event.model.TransitionalSubscriptionCreditGrantTriggered;
@@ -133,6 +134,14 @@ public class SubscriptionController {
   public String triggerSubscriptionTermination() {
     eventProducer.accept(List.of(new SubscriptionTerminationTriggered()));
     return "Subscription termination triggered successfully";
+  }
+
+  @PostMapping("/subscriptionCalendarAlignmentTrigger")
+  public String triggerSubscriptionCalendarAlignment(
+      @RequestParam(defaultValue = "true") boolean dryRun) {
+    eventProducer.accept(
+        List.of(SubscriptionCalendarAlignmentTriggered.builder().dryRun(dryRun).build()));
+    return "Subscription calendar alignment triggered successfully (dryRun=" + dryRun + ")";
   }
 
   @PostMapping("/users/defaultPaymentMethodBackfill")

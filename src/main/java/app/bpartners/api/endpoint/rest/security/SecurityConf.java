@@ -42,6 +42,11 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 public class SecurityConf {
 
   public static final String AUTHORIZATION_HEADER = "Authorization";
+  private static final String ACCOUNT_AREA_PICTURE_PATH = "/accounts/*/areaPictures/*";
+  private static final String ACCOUNT_AREA_PICTURE_ANNOTATION_PATH =
+      "/accounts/*/areaPictures/*/annotations/*";
+  private static final String ACCOUNT_RAW_FILE_PATH = "/accounts/*/files/*/raw";
+  private static final String USER_ANALYSIS_PROJECT_PATH = "/users/*/analysisProjects/*";
   private final AuthProvider authProvider;
   private final HandlerExceptionResolver exceptionResolver;
   private final AuthenticatedResourceProvider authResourceProvider;
@@ -525,11 +530,11 @@ public class SecurityConf {
                     .authenticated()
                     .requestMatchers(
                         new SelfAccountMatcher(
-                            GET, "/accounts/*/areaPictures/*", authResourceProvider))
+                            GET, ACCOUNT_AREA_PICTURE_PATH, authResourceProvider))
                     .authenticated()
                     .requestMatchers(
                         new SelfAccountMatcher(
-                            PUT, "/accounts/*/areaPictures/*", authResourceProvider))
+                            PUT, ACCOUNT_AREA_PICTURE_PATH, authResourceProvider))
                     .authenticated()
                     .requestMatchers(
                         new SelfAccountMatcher(
@@ -559,23 +564,21 @@ public class SecurityConf {
                     .authenticated()
                     .requestMatchers(
                         new SelfAccountMatcher(
-                            PUT, "/accounts/*/areaPictures/*/annotations/*", authResourceProvider))
+                            PUT, ACCOUNT_AREA_PICTURE_ANNOTATION_PATH, authResourceProvider))
                     .authenticated()
                     .requestMatchers(
                         new SelfAccountMatcher(
-                            GET, "/accounts/*/areaPictures/*/annotations/*", authResourceProvider))
+                            GET, ACCOUNT_AREA_PICTURE_ANNOTATION_PATH, authResourceProvider))
                     .authenticated()
                     .requestMatchers(
-                        new SelfAccountMatcher(
-                            POST, "/accounts/*/files/*/raw", authResourceProvider))
+                        new SelfAccountMatcher(POST, ACCOUNT_RAW_FILE_PATH, authResourceProvider))
                     .authenticated()
                     .requestMatchers(
                         new SelfAccountMatcher(
                             POST, "/accounts/*/files/*/multipart", authResourceProvider))
                     .authenticated()
                     .requestMatchers(
-                        new SelfAccountMatcher(
-                            GET, "/accounts/*/files/*/raw", authResourceProvider))
+                        new SelfAccountMatcher(GET, ACCOUNT_RAW_FILE_PATH, authResourceProvider))
                     .authenticated()
                     .requestMatchers(
                         new SelfAccountMatcher(
@@ -781,12 +784,10 @@ public class SecurityConf {
                         new SelfUserMatcher(GET, "/users/*/analysisProjects", authResourceProvider))
                     .authenticated()
                     .requestMatchers(
-                        new SelfUserMatcher(
-                            GET, "/users/*/analysisProjects/*", authResourceProvider))
+                        new SelfUserMatcher(GET, USER_ANALYSIS_PROJECT_PATH, authResourceProvider))
                     .authenticated()
                     .requestMatchers(
-                        new SelfUserMatcher(
-                            PUT, "/users/*/analysisProjects/*", authResourceProvider))
+                        new SelfUserMatcher(PUT, USER_ANALYSIS_PROJECT_PATH, authResourceProvider))
                     .authenticated()
                     .requestMatchers(
                         new SelfUserMatcher(
@@ -898,7 +899,7 @@ public class SecurityConf {
     return http.build();
   }
 
-  private static RequestMatcher apiBridgeEndpoints() {
+  static RequestMatcher apiBridgeEndpoints() {
     return new OrRequestMatcher(
         new AntPathRequestMatcher("/llm/toiture"),
         new AntPathRequestMatcher("/map/layers", GET.name()),
@@ -916,7 +917,24 @@ public class SecurityConf {
         new AntPathRequestMatcher("/geo-jobs/3d/*", GET.name()),
         new AntPathRequestMatcher("/geo-jobs/3d/*/intersections", PUT.name()),
         new AntPathRequestMatcher("/geo-jobs/coverage", GET.name()),
-        new AntPathRequestMatcher("/geo-jobs/geocode", GET.name()));
+        new AntPathRequestMatcher("/geo-jobs/geocode", GET.name()),
+        // records read and written by the roof-analyser library
+        new AntPathRequestMatcher("/users/*/accounts", GET.name()),
+        new AntPathRequestMatcher("/users/*/accounts/*/accountHolders", GET.name()),
+        new AntPathRequestMatcher(USER_ANALYSIS_PROJECT_PATH, PUT.name()),
+        new AntPathRequestMatcher("/address/autocomplete", POST.name()),
+        new AntPathRequestMatcher("/accountHolders/*/prospects", PUT.name()),
+        new AntPathRequestMatcher("/accountHolders/*/prospects/*/notifications", POST.name()),
+        new AntPathRequestMatcher(
+            "/accountHolders/*/prospects/*/notifications/attachmentUploads", POST.name()),
+        new AntPathRequestMatcher(ACCOUNT_RAW_FILE_PATH, GET.name()),
+        new AntPathRequestMatcher(ACCOUNT_RAW_FILE_PATH, POST.name()),
+        new AntPathRequestMatcher(ACCOUNT_AREA_PICTURE_PATH, GET.name()),
+        new AntPathRequestMatcher(ACCOUNT_AREA_PICTURE_PATH, PUT.name()),
+        new AntPathRequestMatcher("/accounts/*/areaPictures/*/annotations/drafts", GET.name()),
+        new AntPathRequestMatcher(ACCOUNT_AREA_PICTURE_ANNOTATION_PATH, GET.name()),
+        new AntPathRequestMatcher(ACCOUNT_AREA_PICTURE_ANNOTATION_PATH, PUT.name()),
+        new AntPathRequestMatcher("/accounts/*/annotations/exports", POST.name()));
   }
 
   private Exception forbiddenWithRemoteInfo(Exception e, HttpServletRequest req) {

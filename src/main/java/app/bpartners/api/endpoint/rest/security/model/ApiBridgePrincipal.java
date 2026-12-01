@@ -10,7 +10,11 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 public class ApiBridgePrincipal extends Principal {
   public ApiBridgePrincipal(String userId, String bearer) {
-    super(User.builder().id(userId).build(), bearer);
+    this(User.builder().id(userId).build(), bearer);
+  }
+
+  public ApiBridgePrincipal(User user, String bearer) {
+    super(user, bearer);
   }
 
   @Override

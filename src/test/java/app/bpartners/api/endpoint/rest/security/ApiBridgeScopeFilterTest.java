@@ -40,6 +40,11 @@ class ApiBridgeScopeFilterTest {
   }
 
   private MockFilterChain filterRequest(String method, String path) throws Exception {
+    return filterRequest(filter, method, path);
+  }
+
+  private static MockFilterChain filterRequest(
+      ApiBridgeScopeFilter filter, String method, String path) throws Exception {
     var chain = new MockFilterChain();
     var request = new MockHttpServletRequest(method, path);
     request.setServletPath(path);
@@ -63,6 +68,42 @@ class ApiBridgeScopeFilterTest {
     assertThrows(AccessDeniedException.class, () -> filterRequest("GET", "/whoami"));
     assertThrows(AccessDeniedException.class, () -> filterRequest("POST", "/token"));
     assertThrows(AccessDeniedException.class, () -> filterRequest("POST", "/geodata/geocode"));
+  }
+
+  @Test
+  void api_bridge_scoped_principal_is_accepted_on_roof_analyser_records() throws Exception {
+    var roofAnalyserFilter = new ApiBridgeScopeFilter(SecurityConf.apiBridgeEndpoints());
+    authenticateAs(new ApiBridgePrincipal("user-id", "token"));
+
+    for (var call :
+        List.of(
+            List.of("GET", "/users/user-id/accounts"),
+            List.of("GET", "/users/user-id/accounts/account-id/accountHolders"),
+            List.of("PUT", "/users/user-id/analysisProjects/project-key"),
+            List.of("POST", "/address/autocomplete"),
+            List.of("PUT", "/accountHolders/ah-id/prospects"),
+            List.of("POST", "/accountHolders/ah-id/prospects/prospect-id/notifications"),
+            List.of(
+                "POST",
+                "/accountHolders/ah-id/prospects/prospect-id/notifications/attachmentUploads"),
+            List.of("GET", "/accounts/account-id/files/file-id/raw"),
+            List.of("POST", "/accounts/account-id/files/file-id/raw"),
+            List.of("GET", "/accounts/account-id/areaPictures/picture-id"),
+            List.of("PUT", "/accounts/account-id/areaPictures/picture-id"),
+            List.of("GET", "/accounts/account-id/areaPictures/picture-id/annotations/drafts"),
+            List.of(
+                "GET", "/accounts/account-id/areaPictures/picture-id/annotations/annotation-id"),
+            List.of(
+                "PUT", "/accounts/account-id/areaPictures/picture-id/annotations/annotation-id"),
+            List.of("POST", "/accounts/account-id/annotations/exports"))) {
+      assertNotNull(filterRequest(roofAnalyserFilter, call.get(0), call.get(1)).getRequest());
+    }
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            filterRequest(roofAnalyserFilter, "DELETE", "/accounts/account-id/files/file-id/raw"));
+    assertThrows(
+        AccessDeniedException.class, () -> filterRequest(roofAnalyserFilter, "GET", "/api/keys"));
   }
 
   @Test

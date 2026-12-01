@@ -900,7 +900,7 @@ public class SecurityConf {
     return http.build();
   }
 
-  private static RequestMatcher apiBridgeEndpoints() {
+  static RequestMatcher apiBridgeEndpoints() {
     return new OrRequestMatcher(
         new AntPathRequestMatcher("/llm/toiture"),
         new AntPathRequestMatcher("/map/layers", GET.name()),
@@ -918,7 +918,24 @@ public class SecurityConf {
         new AntPathRequestMatcher("/geo-jobs/3d/*", GET.name()),
         new AntPathRequestMatcher("/geo-jobs/3d/*/intersections", PUT.name()),
         new AntPathRequestMatcher("/geo-jobs/coverage", GET.name()),
-        new AntPathRequestMatcher("/geo-jobs/geocode", GET.name()));
+        new AntPathRequestMatcher("/geo-jobs/geocode", GET.name()),
+        // records read and written by the roof-analyser library
+        new AntPathRequestMatcher("/users/*/accounts", GET.name()),
+        new AntPathRequestMatcher("/users/*/accounts/*/accountHolders", GET.name()),
+        new AntPathRequestMatcher("/users/*/analysisProjects/*", PUT.name()),
+        new AntPathRequestMatcher("/address/autocomplete", POST.name()),
+        new AntPathRequestMatcher("/accountHolders/*/prospects", PUT.name()),
+        new AntPathRequestMatcher("/accountHolders/*/prospects/*/notifications", POST.name()),
+        new AntPathRequestMatcher(
+            "/accountHolders/*/prospects/*/notifications/attachmentUploads", POST.name()),
+        new AntPathRequestMatcher("/accounts/*/files/*/raw", GET.name()),
+        new AntPathRequestMatcher("/accounts/*/files/*/raw", POST.name()),
+        new AntPathRequestMatcher("/accounts/*/areaPictures/*", GET.name()),
+        new AntPathRequestMatcher("/accounts/*/areaPictures/*", PUT.name()),
+        new AntPathRequestMatcher("/accounts/*/areaPictures/*/annotations/drafts", GET.name()),
+        new AntPathRequestMatcher("/accounts/*/areaPictures/*/annotations/*", GET.name()),
+        new AntPathRequestMatcher("/accounts/*/areaPictures/*/annotations/*", PUT.name()),
+        new AntPathRequestMatcher("/accounts/*/annotations/exports", POST.name()));
   }
 
   private Exception forbiddenWithRemoteInfo(Exception e, HttpServletRequest req) {

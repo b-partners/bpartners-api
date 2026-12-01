@@ -49,6 +49,9 @@ public class BearerAuthenticator implements UsernamePasswordAuthenticator {
     }
 
     bearer = bearer.substring(BEARER_PREFIX.length()).trim();
+    if (dashboardTokenVerifier.isIssuedByDashboard(bearer)) {
+      return userService.getUserById(dashboardTokenVerifier.verify(bearer).getUserId());
+    }
     String email = cognitoComponent.getEmailByToken(bearer);
     if (email == null) {
       throw new UsernameNotFoundException("Bad credentials : token is not valid");

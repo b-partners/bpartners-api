@@ -62,4 +62,46 @@ class BearerAuthFilterTest {
 
     assertSame(authenticated, actual);
   }
+
+  @Test
+  void a_valid_api_key_is_enough_even_when_a_bearer_token_is_sent() {
+    Authentication authenticated =
+        new UsernamePasswordAuthenticationToken("admin", "secret", List.of());
+    when(authenticationManager.authenticate(any()))
+        .thenAnswer(
+            invocation -> {
+              UsernamePasswordAuthenticationToken token = invocation.getArgument(0);
+              if (API_KEY_HEADER.equals(token.getPrincipal())) {
+                return authenticated;
+              }
+              throw new AssertionError("the bearer token must not be tried first");
+            });
+    var request = new MockHttpServletRequest("GET", "/map/layers");
+    request.addHeader("Authorization", "Bearer api-bridge-token");
+    request.addHeader(API_KEY_HEADER, "secret");
+
+    assertSame(
+        authenticated, filter().attemptAuthentication(request, new MockHttpServletResponse()));
+  }
+
+  @Test
+  void a_bad_api_key_falls_back_to_the_bearer_token() {
+    Authentication authenticated =
+        new UsernamePasswordAuthenticationToken("user", "token", List.of());
+    when(authenticationManager.authenticate(any()))
+        .thenAnswer(
+            invocation -> {
+              UsernamePasswordAuthenticationToken token = invocation.getArgument(0);
+              if (API_KEY_HEADER.equals(token.getPrincipal())) {
+                throw new BadCredentialsException("bad key");
+              }
+              return authenticated;
+            });
+    var request = new MockHttpServletRequest("GET", "/geodata/geocode");
+    request.addHeader("Authorization", "Bearer api-bridge-token");
+    request.addHeader(API_KEY_HEADER, "wrong");
+
+    assertSame(
+        authenticated, filter().attemptAuthentication(request, new MockHttpServletResponse()));
+  }
 }

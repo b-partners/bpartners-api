@@ -204,6 +204,49 @@ class SubscriptionCalendarAlignmentServiceTest {
   }
 
   @Test
+  void does_nothing_when_user_has_no_stripe_customer() {
+    var user = mock(User.class);
+    when(user.getUserSubscriptionId()).thenReturn(null);
+    when(userRepository.getById("no_customer_user")).thenReturn(user);
+
+    assertTrue(subject.align("no_customer_user", false).isEmpty());
+    verifyNoInteractions(commitmentRepository, stripeSubscriptionService);
+  }
+
+  @Test
+  void skips_subscription_without_current_period_end() throws Exception {
+    givenCommitmentEndingOn(LocalDate.of(2030, 6, 15));
+    var noPeriodEnd = monthlySubscription("sub_no_period_end", true);
+    noPeriodEnd.setCurrentPeriodEnd(null);
+    givenSubscriptions(noPeriodEnd);
+
+    var outcomes = subject.align(USER_ID, false);
+
+    assertEquals(Map.of("sub_no_period_end", SKIPPED_NOT_BILLED_ON_CALENDAR_MONTHS), outcomes);
+  }
+
+  @Test
+  void ignores_commitment_without_end_datetime() throws Exception {
+    var open = UserSubscriptionCommitment.builder().id(COMMITMENT_ID).build();
+    when(commitmentRepository.findAllByUserId(USER_ID)).thenReturn(List.of(open));
+
+    assertTrue(subject.align(USER_ID, false).isEmpty());
+    verify(stripeSubscriptionService, never()).getStripeSubscriptionsFromStripeCustomerId(any());
+  }
+
+  @Test
+  void ignores_commitment_already_ended() throws Exception {
+    var ended =
+        UserSubscriptionCommitment.builder()
+            .id(COMMITMENT_ID)
+            .commitmentEndDatetime(Instant.now().minusSeconds(3600))
+            .build();
+    when(commitmentRepository.findAllByUserId(USER_ID)).thenReturn(List.of(ended));
+
+    assertTrue(subject.align(USER_ID, false).isEmpty());
+  }
+
+  @Test
   void finds_users_with_running_commitment() {
     when(commitmentRepository.findUserIdsWithCommitmentEndingAfter(any()))
         .thenReturn(List.of(USER_ID));

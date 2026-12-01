@@ -255,6 +255,31 @@ class StripeWebhookServiceTest {
   }
 
   @Test
+  void subscription_creation_without_metadata_requests_no_calendar_alignment() {
+    var subscription = deletedSubscription(null, null);
+    when(subscription.getMetadata()).thenReturn(null);
+
+    handleDeleted(
+        givenEventOfType(
+            "customer.subscription.created", subscription, deserializerOf(subscription)));
+
+    verify(eventProducer, never()).accept(anyList());
+  }
+
+  @Test
+  void dashboard_subscription_creation_of_unknown_customer_requests_no_calendar_alignment() {
+    var subscription = deletedSubscription(null, null);
+    when(subscription.getMetadata()).thenReturn(Map.of("origin", "dashboard"));
+    when(userRepository.findByStripeCustomerId(CUSTOMER_ID)).thenReturn(Optional.empty());
+
+    handleDeleted(
+        givenEventOfType(
+            "customer.subscription.created", subscription, deserializerOf(subscription)));
+
+    verify(eventProducer, never()).accept(anyList());
+  }
+
+  @Test
   void stripe_origin_subscription_creation_requests_no_calendar_alignment() {
     var subscription = deletedSubscription(null, null);
     when(subscription.getMetadata()).thenReturn(Map.of("origin", "stripe"));

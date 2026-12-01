@@ -52,6 +52,7 @@ class LegalFileIT extends FacadeIT {
   @MockBean protected StripeSubscriptionService stripeSubscriptionServiceMock;
   @MockBean protected StripeUpgradeService stripeUpgradeServiceMock;
   @MockBean protected StripeSubscriptionSyncService stripeSubscriptionSyncServiceMock;
+  @MockBean protected SubscriptionCalendarAlignmentService subscriptionCalendarAlignmentServiceMock;
 
   public static final String NOT_EXISTING_LEGAL_FILE = "not_existing_legal_file";
 

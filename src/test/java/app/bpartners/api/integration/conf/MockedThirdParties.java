@@ -34,5 +34,6 @@ public class MockedThirdParties extends FacadeIT {
   @MockBean protected StripeCreditPurchaseService stripeCreditPurchaseServiceMock;
   @MockBean protected StripeUpgradeService stripeUpgradeServiceMock;
   @MockBean protected StripeSubscriptionSyncService stripeSubscriptionSyncServiceMock;
+  @MockBean protected SubscriptionCalendarAlignmentService subscriptionCalendarAlignmentServiceMock;
   @MockBean protected EventProducer eventProducer;
 }

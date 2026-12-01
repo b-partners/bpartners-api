@@ -8,15 +8,11 @@ import static org.hibernate.type.SqlTypes.NAMED_ENUM;
 
 import app.bpartners.api.endpoint.rest.model.EnableStatus;
 import app.bpartners.api.endpoint.rest.security.model.Role;
-import app.bpartners.api.model.BankConnection;
 import app.bpartners.api.model.UserSubscriptionProduct;
 import io.hypersistence.utils.hibernate.type.array.EnumArrayType;
 import jakarta.persistence.*;
 import java.io.Serializable;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
-import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
@@ -24,7 +20,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.Parameter;
 import org.hibernate.annotations.Type;
@@ -66,17 +61,6 @@ public class HUser implements Serializable {
   @Column(name = "user_subscription_e2_id")
   private String userSubscriptionE2Id;
 
-  private Long bridgeItemId;
-  @CreationTimestamp private Instant bridgeItemUpdatedAt;
-
-  @CreationTimestamp
-  @Getter(AccessLevel.NONE)
-  private Instant bridgeItemLastRefresh;
-
-  @JdbcTypeCode(NAMED_ENUM)
-  @Enumerated(EnumType.STRING)
-  private BankConnection.BankConnectionStatus bankConnectionStatus;
-
   private String logoFileId;
 
   @JdbcTypeCode(NAMED_ENUM)
@@ -104,10 +88,4 @@ public class HUser implements Serializable {
   @OneToMany(fetch = EAGER, cascade = ALL)
   @JoinColumn(name = "user_id")
   private List<UserSubscriptionProduct> userSubscriptionProducts;
-
-  public Instant getBridgeItemLastRefresh() {
-    return bridgeItemLastRefresh == null
-        ? null
-        : bridgeItemLastRefresh.truncatedTo(ChronoUnit.MILLIS);
-  }
 }

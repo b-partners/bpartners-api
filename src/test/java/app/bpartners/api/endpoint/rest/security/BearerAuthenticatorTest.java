@@ -1,5 +1,6 @@
 package app.bpartners.api.endpoint.rest.security;
 
+import static app.bpartners.api.endpoint.rest.security.SecurityConf.AUTHORIZATION_HEADER;
 import static app.bpartners.api.service.utils.SecurityUtils.BEARER_PREFIX;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.mock;
@@ -14,6 +15,7 @@ import app.bpartners.api.endpoint.rest.security.model.Principal;
 import app.bpartners.api.model.User;
 import app.bpartners.api.service.user.UserService;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 class BearerAuthenticatorTest {
@@ -52,5 +54,18 @@ class BearerAuthenticatorTest {
 
     assertSame(user, actual.getUser());
     verify(cognitoComponent).getEmailByToken(TOKEN);
+  }
+
+  @Test
+  void dashboard_token_resolves_its_user_without_legal_file_check() {
+    var user = User.builder().id("user-id").build();
+    var request = new MockHttpServletRequest();
+    request.addHeader(AUTHORIZATION_HEADER, BEARER_PREFIX + TOKEN);
+    when(dashboardTokenVerifier.isIssuedByDashboard(TOKEN)).thenReturn(true);
+    when(dashboardTokenVerifier.verify(TOKEN)).thenReturn(new ApiBridgePrincipal("user-id", TOKEN));
+    when(userService.getUserById("user-id")).thenReturn(user);
+
+    assertSame(user, authenticator.retrieveUserWithoutLegalFileCheck(request));
+    verifyNoInteractions(cognitoComponent);
   }
 }

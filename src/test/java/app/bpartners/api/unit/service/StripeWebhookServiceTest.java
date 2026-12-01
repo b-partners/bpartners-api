@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import app.bpartners.api.endpoint.event.EventProducer;
+import app.bpartners.api.endpoint.event.model.SubscriptionCalendarAlignmentRequested;
 import app.bpartners.api.endpoint.event.model.SubscriptionPaymentFailureNotificationRequested;
 import app.bpartners.api.endpoint.event.model.UserDefaultPaymentMethodBackfillRequested;
 import app.bpartners.api.model.User;
@@ -230,6 +231,39 @@ class StripeWebhookServiceTest {
             "customer.subscription.created", subscription, deserializerOf(subscription)));
 
     verify(stripeSubscriptionSyncService).syncCreated(subscription);
+  }
+
+  @Test
+  void dashboard_subscription_creation_requests_calendar_alignment_of_its_user() {
+    var subscription = deletedSubscription(null, null);
+    when(subscription.getMetadata()).thenReturn(Map.of("origin", "dashboard"));
+    var user = mock(User.class);
+    when(user.getId()).thenReturn("user_1");
+    when(userRepository.findByStripeCustomerId(CUSTOMER_ID)).thenReturn(Optional.of(user));
+
+    handleDeleted(
+        givenEventOfType(
+            "customer.subscription.created", subscription, deserializerOf(subscription)));
+
+    verify(eventProducer)
+        .accept(
+            List.of(
+                SubscriptionCalendarAlignmentRequested.builder()
+                    .userId("user_1")
+                    .dryRun(false)
+                    .build()));
+  }
+
+  @Test
+  void stripe_origin_subscription_creation_requests_no_calendar_alignment() {
+    var subscription = deletedSubscription(null, null);
+    when(subscription.getMetadata()).thenReturn(Map.of("origin", "stripe"));
+
+    handleDeleted(
+        givenEventOfType(
+            "customer.subscription.created", subscription, deserializerOf(subscription)));
+
+    verify(eventProducer, never()).accept(anyList());
   }
 
   @Test

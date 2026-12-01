@@ -10,6 +10,8 @@ import static app.bpartners.api.model.subscription.BillingInterval.YEARLY;
 import static app.bpartners.api.service.utils.SecurityUtils.BEARER_PREFIX;
 import static java.time.Instant.now;
 
+import app.bpartners.api.endpoint.event.EventProducer;
+import app.bpartners.api.endpoint.event.model.SubscriptionCalendarAlignmentRequested;
 import app.bpartners.api.endpoint.rest.mapper.SubscriptionTrialEligibilityRestMapper;
 import app.bpartners.api.endpoint.rest.mapper.SubscriptionTrialRestMapper;
 import app.bpartners.api.endpoint.rest.mapper.UserRestMapper;
@@ -54,6 +56,7 @@ public class UserController {
   private final SubscriptionTrialRestMapper subscriptionTrialRestMapper;
   private final SubscriptionTrialEligibilityRestMapper subscriptionTrialEligibilityRestMapper;
   private final PrimaryUserResolver primaryUserResolver;
+  private final EventProducer eventProducer;
 
   @PostMapping("/users/{uId}/billingPortal")
   public Redirection initiateBillingPortal(
@@ -119,9 +122,15 @@ public class UserController {
                     userSubscriptionCommitmentRestMapper.toDomain(
                         authenticatedSelfUser, createUserSubscriptionCommitment))
             .toList();
-    return subscriptionService.saveUserSubscriptionCommitments(userSubscriptionCommitments).stream()
-        .map(userSubscriptionCommitmentRestMapper::toRest)
-        .toList();
+    var savedCommitments =
+        subscriptionService.saveUserSubscriptionCommitments(userSubscriptionCommitments);
+    eventProducer.accept(
+        List.of(
+            SubscriptionCalendarAlignmentRequested.builder()
+                .userId(authenticatedSelfUser.getId())
+                .dryRun(false)
+                .build()));
+    return savedCommitments.stream().map(userSubscriptionCommitmentRestMapper::toRest).toList();
   }
 
   @GetMapping("/users/{uId}/subscriptionCommitments")

@@ -13,9 +13,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import app.bpartners.api.endpoint.event.EventProducer;
 import app.bpartners.api.endpoint.rest.mapper.SubscriptionPlanRestMapper;
 import app.bpartners.api.endpoint.rest.mapper.UserSubscriptionCommitmentRestMapper;
 import app.bpartners.api.endpoint.rest.mapper.UserSubscriptionPaymentMethodRestMapper;
@@ -60,6 +62,7 @@ class UserControllerTest {
   StripePaymentMethodService stripePaymentMethodServiceMock = mock();
   UserSubscriptionPaymentMethodRestMapper userSubscriptionPaymentMethodRestMapper =
       new UserSubscriptionPaymentMethodRestMapper();
+  EventProducer eventProducerMock = mock();
   UserController subject =
       new UserController(
           mock(),
@@ -76,7 +79,8 @@ class UserControllerTest {
           mock(),
           mock(),
           mock(),
-          mock());
+          mock(),
+          eventProducerMock);
 
   @BeforeEach
   void setUp() {
@@ -239,6 +243,7 @@ class UserControllerTest {
                     .approvalDatetime(approvalDatetime)));
 
     assertEquals(1, actual.size());
+    verify(eventProducerMock).accept(anyList());
     var actualCommitment = actual.getFirst();
     assertNotNull(actualCommitment.getId());
     assertEquals(

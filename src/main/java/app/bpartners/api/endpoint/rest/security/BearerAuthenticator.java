@@ -5,6 +5,7 @@ import static app.bpartners.api.service.utils.SecurityUtils.BEARER_PREFIX;
 
 import app.bpartners.api.endpoint.rest.security.cognito.CognitoComponent;
 import app.bpartners.api.endpoint.rest.security.dashboard.DashboardTokenVerifier;
+import app.bpartners.api.endpoint.rest.security.model.ApiBridgePrincipal;
 import app.bpartners.api.endpoint.rest.security.model.Principal;
 import app.bpartners.api.model.User;
 import app.bpartners.api.service.user.UserService;
@@ -30,7 +31,8 @@ public class BearerAuthenticator implements UsernamePasswordAuthenticator {
       throw new UsernameNotFoundException("Bad credentials: token is null"); // NOSONAR
     }
     if (dashboardTokenVerifier.isIssuedByDashboard(bearer)) {
-      return dashboardTokenVerifier.verify(bearer);
+      String userId = dashboardTokenVerifier.verify(bearer).getUserId();
+      return new ApiBridgePrincipal(userService.getUserById(userId), bearer);
     }
     String email = cognitoComponent.getEmailByToken(bearer);
     if (email == null) {

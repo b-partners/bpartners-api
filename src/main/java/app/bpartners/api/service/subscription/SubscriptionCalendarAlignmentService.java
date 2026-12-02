@@ -2,6 +2,7 @@ package app.bpartners.api.service.subscription;
 
 import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.CANCELLED_AT_PERIOD_END;
 import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.SCHEDULED;
+import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.SHIFTED_TO_CALENDAR_MONTH;
 import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.SKIPPED_CANCELLATION_PENDING;
 import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.SKIPPED_MANAGED_BY_SCHEDULE;
 import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.SKIPPED_NOT_ACTIVE;
@@ -105,20 +106,65 @@ public class SubscriptionCalendarAlignmentService {
     if (stripeSubscription.getSchedule() != null) {
       return SKIPPED_MANAGED_BY_SCHEDULE;
     }
-    var firstCalendarMonthStart = calendarMonthStartOf(stripeSubscription.getCurrentPeriodEnd());
-    if (firstCalendarMonthStart.isEmpty()) {
+    if (stripeSubscription.getCurrentPeriodEnd() == null) {
       return SKIPPED_NOT_BILLED_ON_CALENDAR_MONTHS;
     }
-    if (!endExclusive.isAfter(firstCalendarMonthStart.get())) {
+    var firstCalendarMonthStart = calendarMonthStartOf(stripeSubscription.getCurrentPeriodEnd());
+    if (firstCalendarMonthStart.isPresent()) {
+      return alignOnCalendarMonth(
+          stripeSubscription, commitment, firstCalendarMonthStart.get(), endExclusive, dryRun);
+    }
+    var shiftTarget = nextCalendarMonthStartOf(stripeSubscription.getCurrentPeriodEnd());
+    if (shiftTarget.isEmpty()) {
+      return SKIPPED_NOT_BILLED_ON_CALENDAR_MONTHS;
+    }
+    if (!endExclusive.isAfter(shiftTarget.get())) {
       if (!dryRun) {
         cancelAtPeriodEnd(stripeSubscription, commitment);
       }
       return CANCELLED_AT_PERIOD_END;
     }
     if (!dryRun) {
-      schedule(stripeSubscription, commitment, firstCalendarMonthStart.get(), endExclusive);
+      shiftToCalendarMonth(stripeSubscription, commitment, shiftTarget.get());
+      schedule(stripeSubscription, commitment, shiftTarget.get(), endExclusive);
+    }
+    return SHIFTED_TO_CALENDAR_MONTH;
+  }
+
+  private CalendarAlignmentOutcome alignOnCalendarMonth(
+      Subscription stripeSubscription,
+      UserSubscriptionCommitment commitment,
+      LocalDate firstCalendarMonthStart,
+      LocalDate endExclusive,
+      boolean dryRun)
+      throws StripeException {
+    if (!endExclusive.isAfter(firstCalendarMonthStart)) {
+      if (!dryRun) {
+        cancelAtPeriodEnd(stripeSubscription, commitment);
+      }
+      return CANCELLED_AT_PERIOD_END;
+    }
+    if (!dryRun) {
+      schedule(stripeSubscription, commitment, firstCalendarMonthStart, endExclusive);
     }
     return SCHEDULED;
+  }
+
+  private void shiftToCalendarMonth(
+      Subscription stripeSubscription,
+      UserSubscriptionCommitment commitment,
+      LocalDate calendarMonthStart)
+      throws StripeException {
+    stripeClient
+        .subscriptions()
+        .update(
+            stripeSubscription.getId(),
+            SubscriptionUpdateParams.builder()
+                .setTrialEnd(epochSecondOf(calendarMonthStart))
+                .setProrationBehavior(SubscriptionUpdateParams.ProrationBehavior.NONE)
+                .putMetadata(CALENDAR_ALIGNED_METADATA_KEY, "true")
+                .putMetadata(COMMITMENT_METADATA_KEY, commitment.getId())
+                .build());
   }
 
   private void cancelAtPeriodEnd(
@@ -211,6 +257,14 @@ public class SubscriptionCalendarAlignmentService {
         .anyMatch(
             recurring ->
                 recurring != null && STRIPE_YEARLY_INTERVAL.equals(recurring.getInterval()));
+  }
+
+  private static Optional<LocalDate> nextCalendarMonthStartOf(Long periodEndEpochSecond) {
+    var date = Instant.ofEpochSecond(periodEndEpochSecond).atZone(PARIS).toLocalDate();
+    if (date.getDayOfMonth() == 1) {
+      return Optional.empty();
+    }
+    return Optional.of(date.withDayOfMonth(1).plusMonths(1));
   }
 
   private static Optional<LocalDate> calendarMonthStartOf(Long periodEndEpochSecond) {

@@ -2,6 +2,7 @@ package app.bpartners.api.unit.service;
 
 import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.CANCELLED_AT_PERIOD_END;
 import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.SCHEDULED;
+import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.SHIFTED_TO_CALENDAR_MONTH;
 import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.SKIPPED_CANCELLATION_PENDING;
 import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.SKIPPED_MANAGED_BY_SCHEDULE;
 import static app.bpartners.api.service.subscription.CalendarAlignmentOutcome.SKIPPED_NOT_ACTIVE;
@@ -172,8 +173,8 @@ class SubscriptionCalendarAlignmentServiceTest {
     cancelling.setCancelAtPeriodEnd(true);
     var scheduled = monthlySubscription("sub_scheduled", true);
     scheduled.setSchedule("sub_sched_existing");
-    var notCalendarBilled = monthlySubscription("sub_mid_month", true);
-    notCalendarBilled.setCurrentPeriodEnd(epochSecondOf(PERIOD_END.plusDays(14)));
+    var notCalendarBilled = monthlySubscription("sub_first_day_not_midnight", true);
+    notCalendarBilled.setCurrentPeriodEnd(PERIOD_END.atTime(1, 0).atZone(PARIS).toEpochSecond());
     givenSubscriptions(notActive, yearly, cancelling, scheduled, notCalendarBilled);
 
     var outcomes = subject.align(USER_ID, false);
@@ -184,7 +185,7 @@ class SubscriptionCalendarAlignmentServiceTest {
             "sub_yearly", SKIPPED_YEARLY,
             "sub_cancelling", SKIPPED_CANCELLATION_PENDING,
             "sub_scheduled", SKIPPED_MANAGED_BY_SCHEDULE,
-            "sub_mid_month", SKIPPED_NOT_BILLED_ON_CALENDAR_MONTHS),
+            "sub_first_day_not_midnight", SKIPPED_NOT_BILLED_ON_CALENDAR_MONTHS),
         outcomes);
     verifyNoInteractions(scheduleService, subscriptionService);
   }
@@ -201,6 +202,73 @@ class SubscriptionCalendarAlignmentServiceTest {
 
     assertTrue(subject.align(USER_ID, false).isEmpty());
     verify(stripeSubscriptionService, never()).getStripeSubscriptionsFromStripeCustomerId(any());
+  }
+
+  @Test
+  void shifts_next_invoice_to_next_calendar_month_start_then_schedules_stop() throws Exception {
+    givenCommitmentEndingOn(LocalDate.of(2030, 6, 15));
+    var endOfMonth = monthlySubscription("sub_1", true);
+    endOfMonth.setCurrentPeriodEnd(epochSecondOf(LocalDate.of(2029, 12, 31)));
+    givenSubscriptions(endOfMonth);
+
+    var outcomes = subject.align(USER_ID, false);
+
+    assertEquals(Map.of("sub_1", SHIFTED_TO_CALENDAR_MONTH), outcomes);
+    var shiftCaptor = ArgumentCaptor.forClass(SubscriptionUpdateParams.class);
+    verify(subscriptionService).update(eq("sub_1"), shiftCaptor.capture());
+    assertEquals(epochSecondOf(LocalDate.of(2030, 1, 1)), shiftCaptor.getValue().getTrialEnd());
+    assertEquals(
+        SubscriptionUpdateParams.ProrationBehavior.NONE,
+        shiftCaptor.getValue().getProrationBehavior());
+    var scheduleCaptor = ArgumentCaptor.forClass(SubscriptionScheduleUpdateParams.class);
+    verify(scheduleService).update(eq("sub_sched_1"), scheduleCaptor.capture());
+    var phases = scheduleCaptor.getValue().getPhases();
+    assertEquals(epochSecondOf(LocalDate.of(2030, 1, 1)), phases.get(0).getEndDate());
+    assertEquals(epochSecondOf(LocalDate.of(2030, 6, 1)), phases.get(1).getEndDate());
+  }
+
+  @Test
+  void shifts_mid_month_billing_to_following_calendar_month_start() throws Exception {
+    givenCommitmentEndingOn(LocalDate.of(2030, 6, 15));
+    var midMonth = monthlySubscription("sub_1", true);
+    midMonth.setCurrentPeriodEnd(epochSecondOf(PERIOD_END.plusDays(14)));
+    givenSubscriptions(midMonth);
+
+    subject.align(USER_ID, false);
+
+    var shiftCaptor = ArgumentCaptor.forClass(SubscriptionUpdateParams.class);
+    verify(subscriptionService).update(eq("sub_1"), shiftCaptor.capture());
+    assertEquals(epochSecondOf(LocalDate.of(2030, 2, 1)), shiftCaptor.getValue().getTrialEnd());
+  }
+
+  @Test
+  void dry_run_reports_shift_without_writing_on_stripe() throws Exception {
+    givenCommitmentEndingOn(LocalDate.of(2030, 6, 15));
+    var midMonth = monthlySubscription("sub_1", true);
+    midMonth.setCurrentPeriodEnd(epochSecondOf(PERIOD_END.plusDays(14)));
+    givenSubscriptions(midMonth);
+
+    var outcomes = subject.align(USER_ID, true);
+
+    assertEquals(Map.of("sub_1", SHIFTED_TO_CALENDAR_MONTH), outcomes);
+    verifyNoInteractions(scheduleService, subscriptionService);
+  }
+
+  @Test
+  void cancels_at_period_end_instead_of_shifting_when_commitment_ends_before_next_month_start()
+      throws Exception {
+    givenCommitmentEndingOn(LocalDate.of(2030, 1, 20));
+    var midMonth = monthlySubscription("sub_1", true);
+    midMonth.setCurrentPeriodEnd(epochSecondOf(PERIOD_END.plusDays(14)));
+    givenSubscriptions(midMonth);
+
+    var outcomes = subject.align(USER_ID, false);
+
+    assertEquals(Map.of("sub_1", CANCELLED_AT_PERIOD_END), outcomes);
+    var captor = ArgumentCaptor.forClass(SubscriptionUpdateParams.class);
+    verify(subscriptionService).update(eq("sub_1"), captor.capture());
+    assertTrue(captor.getValue().getCancelAtPeriodEnd());
+    assertNull(captor.getValue().getTrialEnd());
   }
 
   @Test

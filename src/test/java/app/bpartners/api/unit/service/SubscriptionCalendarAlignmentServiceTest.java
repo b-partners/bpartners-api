@@ -218,6 +218,7 @@ class SubscriptionCalendarAlignmentServiceTest {
     var captor = ArgumentCaptor.forClass(SubscriptionScheduleUpdateParams.class);
     verify(scheduleService).update(eq("sub_sched_1"), captor.capture());
     assertEquals(periodEnd, captor.getValue().getPhases().get(0).getEndDate());
+    assertNull(captor.getValue().getPhases().get(0).getTrialEnd());
     verify(subscriptionService, never()).update(anyString(), any(SubscriptionUpdateParams.class));
   }
 
@@ -241,7 +242,9 @@ class SubscriptionCalendarAlignmentServiceTest {
     verify(scheduleService).update(eq("sub_sched_1"), scheduleCaptor.capture());
     var phases = scheduleCaptor.getValue().getPhases();
     assertEquals(epochSecondOf(LocalDate.of(2030, 1, 1)), phases.get(0).getEndDate());
+    assertEquals(epochSecondOf(LocalDate.of(2030, 1, 1)), phases.get(0).getTrialEnd());
     assertEquals(epochSecondOf(LocalDate.of(2030, 6, 1)), phases.get(1).getEndDate());
+    assertNull(phases.get(1).getTrialEnd());
   }
 
   @Test

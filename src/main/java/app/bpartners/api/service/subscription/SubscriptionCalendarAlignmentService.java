@@ -122,7 +122,12 @@ public class SubscriptionCalendarAlignmentService {
     }
     if (!dryRun) {
       shiftToCalendarMonth(stripeSubscription, commitment, shiftTarget);
-      schedule(stripeSubscription, commitment, epochSecondOf(shiftTarget), endExclusive);
+      schedule(
+          stripeSubscription,
+          commitment,
+          epochSecondOf(shiftTarget),
+          epochSecondOf(shiftTarget),
+          endExclusive);
     }
     return SHIFTED_TO_CALENDAR_MONTH;
   }
@@ -142,7 +147,11 @@ public class SubscriptionCalendarAlignmentService {
     }
     if (!dryRun) {
       schedule(
-          stripeSubscription, commitment, stripeSubscription.getCurrentPeriodEnd(), endExclusive);
+          stripeSubscription,
+          commitment,
+          stripeSubscription.getCurrentPeriodEnd(),
+          null,
+          endExclusive);
     }
     return SCHEDULED;
   }
@@ -183,6 +192,7 @@ public class SubscriptionCalendarAlignmentService {
       Subscription stripeSubscription,
       UserSubscriptionCommitment commitment,
       long firstPhaseEndEpochSecond,
+      Long firstPhaseTrialEndEpochSecond,
       LocalDate endExclusive)
       throws StripeException {
     var schedule =
@@ -193,6 +203,15 @@ public class SubscriptionCalendarAlignmentService {
                     .setFromSubscription(stripeSubscription.getId())
                     .build());
     var items = phaseItemsOf(stripeSubscription);
+    var firstPhase =
+        Phase.builder()
+            .addAllItem(items)
+            .setStartDate(schedule.getPhases().getFirst().getStartDate())
+            .setEndDate(firstPhaseEndEpochSecond)
+            .setProrationBehavior(Phase.ProrationBehavior.NONE);
+    if (firstPhaseTrialEndEpochSecond != null) {
+      firstPhase.setTrialEnd(firstPhaseTrialEndEpochSecond);
+    }
     stripeClient
         .subscriptionSchedules()
         .update(
@@ -200,13 +219,7 @@ public class SubscriptionCalendarAlignmentService {
             SubscriptionScheduleUpdateParams.builder()
                 .setEndBehavior(SubscriptionScheduleUpdateParams.EndBehavior.CANCEL)
                 .setProrationBehavior(SubscriptionScheduleUpdateParams.ProrationBehavior.NONE)
-                .addPhase(
-                    Phase.builder()
-                        .addAllItem(items)
-                        .setStartDate(schedule.getPhases().getFirst().getStartDate())
-                        .setEndDate(firstPhaseEndEpochSecond)
-                        .setProrationBehavior(Phase.ProrationBehavior.NONE)
-                        .build())
+                .addPhase(firstPhase.build())
                 .addPhase(
                     Phase.builder()
                         .addAllItem(items)

@@ -173,9 +173,9 @@ class SubscriptionCalendarAlignmentServiceTest {
     cancelling.setCancelAtPeriodEnd(true);
     var scheduled = monthlySubscription("sub_scheduled", true);
     scheduled.setSchedule("sub_sched_existing");
-    var notCalendarBilled = monthlySubscription("sub_first_day_not_midnight", true);
-    notCalendarBilled.setCurrentPeriodEnd(PERIOD_END.atTime(1, 0).atZone(PARIS).toEpochSecond());
-    givenSubscriptions(notActive, yearly, cancelling, scheduled, notCalendarBilled);
+    var noPeriodEnd = monthlySubscription("sub_no_period_end", true);
+    noPeriodEnd.setCurrentPeriodEnd(null);
+    givenSubscriptions(notActive, yearly, cancelling, scheduled, noPeriodEnd);
 
     var outcomes = subject.align(USER_ID, false);
 
@@ -185,7 +185,7 @@ class SubscriptionCalendarAlignmentServiceTest {
             "sub_yearly", SKIPPED_YEARLY,
             "sub_cancelling", SKIPPED_CANCELLATION_PENDING,
             "sub_scheduled", SKIPPED_MANAGED_BY_SCHEDULE,
-            "sub_first_day_not_midnight", SKIPPED_NOT_BILLED_ON_CALENDAR_MONTHS),
+            "sub_no_period_end", SKIPPED_NOT_BILLED_ON_CALENDAR_MONTHS),
         outcomes);
     verifyNoInteractions(scheduleService, subscriptionService);
   }
@@ -202,6 +202,23 @@ class SubscriptionCalendarAlignmentServiceTest {
 
     assertTrue(subject.align(USER_ID, false).isEmpty());
     verify(stripeSubscriptionService, never()).getStripeSubscriptionsFromStripeCustomerId(any());
+  }
+
+  @Test
+  void keeps_period_end_as_first_phase_end_when_billed_on_the_first_at_any_hour() throws Exception {
+    givenCommitmentEndingOn(LocalDate.of(2030, 6, 15));
+    var billedInTheAfternoon = monthlySubscription("sub_1", true);
+    var periodEnd = PERIOD_END.atTime(14, 32).atZone(PARIS).toEpochSecond();
+    billedInTheAfternoon.setCurrentPeriodEnd(periodEnd);
+    givenSubscriptions(billedInTheAfternoon);
+
+    var outcomes = subject.align(USER_ID, false);
+
+    assertEquals(Map.of("sub_1", SCHEDULED), outcomes);
+    var captor = ArgumentCaptor.forClass(SubscriptionScheduleUpdateParams.class);
+    verify(scheduleService).update(eq("sub_sched_1"), captor.capture());
+    assertEquals(periodEnd, captor.getValue().getPhases().get(0).getEndDate());
+    verify(subscriptionService, never()).update(anyString(), any(SubscriptionUpdateParams.class));
   }
 
   @Test

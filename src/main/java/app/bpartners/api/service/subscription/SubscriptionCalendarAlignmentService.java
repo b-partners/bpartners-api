@@ -25,7 +25,6 @@ import com.stripe.param.SubscriptionScheduleUpdateParams.Phase;
 import com.stripe.param.SubscriptionUpdateParams;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -115,18 +114,15 @@ public class SubscriptionCalendarAlignmentService {
           stripeSubscription, commitment, firstCalendarMonthStart.get(), endExclusive, dryRun);
     }
     var shiftTarget = nextCalendarMonthStartOf(stripeSubscription.getCurrentPeriodEnd());
-    if (shiftTarget.isEmpty()) {
-      return SKIPPED_NOT_BILLED_ON_CALENDAR_MONTHS;
-    }
-    if (!endExclusive.isAfter(shiftTarget.get())) {
+    if (!endExclusive.isAfter(shiftTarget)) {
       if (!dryRun) {
         cancelAtPeriodEnd(stripeSubscription, commitment);
       }
       return CANCELLED_AT_PERIOD_END;
     }
     if (!dryRun) {
-      shiftToCalendarMonth(stripeSubscription, commitment, shiftTarget.get());
-      schedule(stripeSubscription, commitment, shiftTarget.get(), endExclusive);
+      shiftToCalendarMonth(stripeSubscription, commitment, shiftTarget);
+      schedule(stripeSubscription, commitment, epochSecondOf(shiftTarget), endExclusive);
     }
     return SHIFTED_TO_CALENDAR_MONTH;
   }
@@ -145,7 +141,8 @@ public class SubscriptionCalendarAlignmentService {
       return CANCELLED_AT_PERIOD_END;
     }
     if (!dryRun) {
-      schedule(stripeSubscription, commitment, firstCalendarMonthStart, endExclusive);
+      schedule(
+          stripeSubscription, commitment, stripeSubscription.getCurrentPeriodEnd(), endExclusive);
     }
     return SCHEDULED;
   }
@@ -185,7 +182,7 @@ public class SubscriptionCalendarAlignmentService {
   private void schedule(
       Subscription stripeSubscription,
       UserSubscriptionCommitment commitment,
-      LocalDate firstCalendarMonthStart,
+      long firstPhaseEndEpochSecond,
       LocalDate endExclusive)
       throws StripeException {
     var schedule =
@@ -207,7 +204,7 @@ public class SubscriptionCalendarAlignmentService {
                     Phase.builder()
                         .addAllItem(items)
                         .setStartDate(schedule.getPhases().getFirst().getStartDate())
-                        .setEndDate(epochSecondOf(firstCalendarMonthStart))
+                        .setEndDate(firstPhaseEndEpochSecond)
                         .setProrationBehavior(Phase.ProrationBehavior.NONE)
                         .build())
                 .addPhase(
@@ -259,23 +256,14 @@ public class SubscriptionCalendarAlignmentService {
                 recurring != null && STRIPE_YEARLY_INTERVAL.equals(recurring.getInterval()));
   }
 
-  private static Optional<LocalDate> nextCalendarMonthStartOf(Long periodEndEpochSecond) {
+  private static LocalDate nextCalendarMonthStartOf(Long periodEndEpochSecond) {
     var date = Instant.ofEpochSecond(periodEndEpochSecond).atZone(PARIS).toLocalDate();
-    if (date.getDayOfMonth() == 1) {
-      return Optional.empty();
-    }
-    return Optional.of(date.withDayOfMonth(1).plusMonths(1));
+    return date.withDayOfMonth(1).plusMonths(1);
   }
 
   private static Optional<LocalDate> calendarMonthStartOf(Long periodEndEpochSecond) {
-    if (periodEndEpochSecond == null) {
-      return Optional.empty();
-    }
-    var periodEnd = Instant.ofEpochSecond(periodEndEpochSecond).atZone(PARIS);
-    var date = periodEnd.toLocalDate();
-    var isCalendarMonthStart =
-        date.getDayOfMonth() == 1 && periodEnd.toLocalTime().equals(LocalTime.MIDNIGHT);
-    return isCalendarMonthStart ? Optional.of(date) : Optional.empty();
+    var date = Instant.ofEpochSecond(periodEndEpochSecond).atZone(PARIS).toLocalDate();
+    return date.getDayOfMonth() == 1 ? Optional.of(date) : Optional.empty();
   }
 
   private Optional<UserSubscriptionCommitment> activeCommitmentOf(String userId) {

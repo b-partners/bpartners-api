@@ -212,24 +212,33 @@ public class SubscriptionCalendarAlignmentService {
     if (firstPhaseTrialEndEpochSecond != null) {
       firstPhase.setTrialEnd(firstPhaseTrialEndEpochSecond);
     }
-    stripeClient
-        .subscriptionSchedules()
-        .update(
-            schedule.getId(),
-            SubscriptionScheduleUpdateParams.builder()
-                .setEndBehavior(SubscriptionScheduleUpdateParams.EndBehavior.CANCEL)
-                .setProrationBehavior(SubscriptionScheduleUpdateParams.ProrationBehavior.NONE)
-                .addPhase(firstPhase.build())
-                .addPhase(
-                    Phase.builder()
-                        .addAllItem(items)
-                        .setEndDate(epochSecondOf(endExclusive))
-                        .setBillingCycleAnchor(Phase.BillingCycleAnchor.PHASE_START)
-                        .setProrationBehavior(Phase.ProrationBehavior.NONE)
-                        .build())
-                .putMetadata(CALENDAR_ALIGNED_METADATA_KEY, "true")
-                .putMetadata(COMMITMENT_METADATA_KEY, commitment.getId())
-                .build());
+    var update =
+        SubscriptionScheduleUpdateParams.builder()
+            .setEndBehavior(SubscriptionScheduleUpdateParams.EndBehavior.CANCEL)
+            .setProrationBehavior(SubscriptionScheduleUpdateParams.ProrationBehavior.NONE)
+            .addPhase(firstPhase.build())
+            .putMetadata(CALENDAR_ALIGNED_METADATA_KEY, "true")
+            .putMetadata(COMMITMENT_METADATA_KEY, commitment.getId());
+    var firstMonthStart =
+        Instant.ofEpochSecond(firstPhaseEndEpochSecond).atZone(PARIS).toLocalDate();
+    for (var monthStart = firstMonthStart;
+        monthStart.isBefore(endExclusive);
+        monthStart = monthStart.plusMonths(1)) {
+      var monthEndExclusive = monthStart.plusMonths(1);
+      update.addPhase(
+          monthPhaseOf(
+              items, monthEndExclusive.isAfter(endExclusive) ? endExclusive : monthEndExclusive));
+    }
+    stripeClient.subscriptionSchedules().update(schedule.getId(), update.build());
+  }
+
+  private static Phase monthPhaseOf(List<Phase.Item> items, LocalDate monthEndExclusive) {
+    return Phase.builder()
+        .addAllItem(items)
+        .setEndDate(epochSecondOf(monthEndExclusive))
+        .setBillingCycleAnchor(Phase.BillingCycleAnchor.PHASE_START)
+        .setProrationBehavior(Phase.ProrationBehavior.NONE)
+        .build();
   }
 
   private static List<Phase.Item> phaseItemsOf(Subscription stripeSubscription) {

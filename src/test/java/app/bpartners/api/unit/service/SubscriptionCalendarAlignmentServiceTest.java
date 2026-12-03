@@ -94,15 +94,22 @@ class SubscriptionCalendarAlignmentServiceTest {
     var params = updateCaptor.getValue();
     assertEquals(SubscriptionScheduleUpdateParams.EndBehavior.CANCEL, params.getEndBehavior());
     var phases = params.getPhases();
-    assertEquals(2, phases.size());
+    assertEquals(6, phases.size());
     assertEquals(epochSecondOf(PERIOD_END.minusDays(20)), phases.get(0).getStartDate());
     assertEquals(epochSecondOf(PERIOD_END), phases.get(0).getEndDate());
-    assertNull(phases.get(1).getStartDate());
-    assertEquals(epochSecondOf(LocalDate.of(2030, 6, 1)), phases.get(1).getEndDate());
-    assertEquals(
-        SubscriptionScheduleUpdateParams.Phase.BillingCycleAnchor.PHASE_START,
-        phases.get(1).getBillingCycleAnchor());
-    assertEquals("price_1", phases.get(1).getItems().getFirst().getPrice());
+    for (var index = 1; index < phases.size(); index++) {
+      var phase = phases.get(index);
+      assertNull(phase.getStartDate());
+      assertEquals(
+          epochSecondOf(PERIOD_END.plusMonths(index)),
+          phase.getEndDate(),
+          "phase " + index + " must end on a calendar month start");
+      assertEquals(
+          SubscriptionScheduleUpdateParams.Phase.BillingCycleAnchor.PHASE_START,
+          phase.getBillingCycleAnchor());
+      assertEquals("price_1", phase.getItems().getFirst().getPrice());
+    }
+    assertEquals(epochSecondOf(LocalDate.of(2030, 6, 1)), phases.getLast().getEndDate());
     assertEquals(
         COMMITMENT_ID, ((Map<?, ?>) params.getMetadata()).get("user_subscription_commitment_id"));
   }
@@ -118,7 +125,36 @@ class SubscriptionCalendarAlignmentServiceTest {
     verify(scheduleService).update(anyString(), updateCaptor.capture());
     assertEquals(
         epochSecondOf(LocalDate.of(2030, 6, 1)),
-        updateCaptor.getValue().getPhases().get(1).getEndDate());
+        updateCaptor.getValue().getPhases().getLast().getEndDate());
+  }
+
+  @Test
+  void bills_on_the_first_of_every_month_in_paris_across_daylight_saving_changes()
+      throws Exception {
+    var firstOfDecember = LocalDate.of(2026, 12, 1);
+    givenCommitmentEndingOn(LocalDate.of(2027, 11, 15));
+    var billedOnTheFirst = monthlySubscription("sub_1", true);
+    billedOnTheFirst.setCurrentPeriodEnd(epochSecondOf(firstOfDecember));
+    givenSubscriptions(billedOnTheFirst);
+
+    subject.align(USER_ID, false);
+
+    var captor = ArgumentCaptor.forClass(SubscriptionScheduleUpdateParams.class);
+    verify(scheduleService).update(anyString(), captor.capture());
+    var phases = captor.getValue().getPhases();
+    assertEquals(12, phases.size());
+    for (var index = 1; index < phases.size(); index++) {
+      assertEquals(
+          firstOfDecember.plusMonths(index).atStartOfDay(PARIS).toEpochSecond(),
+          phases.get(index).getEndDate());
+      assertEquals(
+          1,
+          Instant.ofEpochSecond((Long) phases.get(index).getEndDate())
+              .atZone(PARIS)
+              .toLocalDate()
+              .getDayOfMonth());
+    }
+    assertEquals(epochSecondOf(LocalDate.of(2027, 11, 1)), phases.getLast().getEndDate());
   }
 
   @Test
@@ -243,7 +279,9 @@ class SubscriptionCalendarAlignmentServiceTest {
     var phases = scheduleCaptor.getValue().getPhases();
     assertEquals(epochSecondOf(LocalDate.of(2030, 1, 1)), phases.get(0).getEndDate());
     assertEquals(epochSecondOf(LocalDate.of(2030, 1, 1)), phases.get(0).getTrialEnd());
-    assertEquals(epochSecondOf(LocalDate.of(2030, 6, 1)), phases.get(1).getEndDate());
+    assertEquals(epochSecondOf(LocalDate.of(2030, 2, 1)), phases.get(1).getEndDate());
+    assertEquals(epochSecondOf(LocalDate.of(2030, 6, 1)), phases.getLast().getEndDate());
+    assertEquals(6, phases.size());
     assertNull(phases.get(1).getTrialEnd());
   }
 

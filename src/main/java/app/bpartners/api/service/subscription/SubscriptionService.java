@@ -47,6 +47,7 @@ import com.stripe.param.*;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -437,7 +438,7 @@ public class SubscriptionService {
     var today = temporalUtils.today();
     var firstFullBillingPeriodStart =
         today.getDayOfMonth() == 1 ? today : temporalUtils.startOfMonthAfter(today);
-    return firstFullBillingPeriodStart.atStartOfDay(ZoneId.of("Europe/Paris")).toEpochSecond();
+    return firstFullBillingPeriodStart.atStartOfDay(ZoneOffset.UTC).toEpochSecond();
   }
 
   @SneakyThrows

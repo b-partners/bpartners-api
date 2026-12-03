@@ -342,6 +342,6 @@ class SubscriptionCalendarAlignmentLocalIT {
   }
 
   private static long epochSecondOf(LocalDate date) {
-    return date.atStartOfDay(PARIS).toEpochSecond();
+    return date.atStartOfDay(java.time.ZoneOffset.UTC).toEpochSecond();
   }
 }

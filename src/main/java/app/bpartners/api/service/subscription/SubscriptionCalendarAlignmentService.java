@@ -26,6 +26,7 @@ import com.stripe.param.SubscriptionUpdateParams;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,7 +44,6 @@ public class SubscriptionCalendarAlignmentService {
   public static final String CALENDAR_ALIGNED_METADATA_KEY = "calendar_aligned";
   public static final String COMMITMENT_METADATA_KEY = "user_subscription_commitment_id";
   private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
-  private static final int MAX_SCHEDULE_PHASES = 10;
   private static final String ACTIVE_STATUS = "active";
   private static final String STRIPE_YEARLY_INTERVAL = "year";
 
@@ -109,52 +109,26 @@ public class SubscriptionCalendarAlignmentService {
     if (stripeSubscription.getCurrentPeriodEnd() == null) {
       return SKIPPED_NOT_BILLED_ON_CALENDAR_MONTHS;
     }
-    var firstCalendarMonthStart = calendarMonthStartOf(stripeSubscription.getCurrentPeriodEnd());
-    if (firstCalendarMonthStart.isPresent()) {
-      return alignOnCalendarMonth(
-          stripeSubscription, commitment, firstCalendarMonthStart.get(), endExclusive, dryRun);
-    }
-    var shiftTarget = nextCalendarMonthStartOf(stripeSubscription.getCurrentPeriodEnd());
-    if (!endExclusive.isAfter(shiftTarget)) {
+    var periodEnd = stripeSubscription.getCurrentPeriodEnd();
+    var target = nextCalendarMonthStartOf(periodEnd);
+    if (!endExclusive.isAfter(target)) {
       if (!dryRun) {
         cancelAtPeriodEnd(stripeSubscription, commitment);
       }
       return CANCELLED_AT_PERIOD_END;
     }
+    var billingInstant = epochSecondOf(target);
+    if (isBilledOnTheFirstInUtcAndParis(periodEnd)) {
+      if (!dryRun) {
+        schedule(stripeSubscription, commitment, periodEnd, null, endExclusive);
+      }
+      return SCHEDULED;
+    }
     if (!dryRun) {
-      shiftToCalendarMonth(stripeSubscription, commitment, shiftTarget);
-      schedule(
-          stripeSubscription,
-          commitment,
-          epochSecondOf(shiftTarget),
-          epochSecondOf(shiftTarget),
-          endExclusive);
+      shiftToCalendarMonth(stripeSubscription, commitment, target);
+      schedule(stripeSubscription, commitment, billingInstant, billingInstant, endExclusive);
     }
     return SHIFTED_TO_CALENDAR_MONTH;
-  }
-
-  private CalendarAlignmentOutcome alignOnCalendarMonth(
-      Subscription stripeSubscription,
-      UserSubscriptionCommitment commitment,
-      LocalDate firstCalendarMonthStart,
-      LocalDate endExclusive,
-      boolean dryRun)
-      throws StripeException {
-    if (!endExclusive.isAfter(firstCalendarMonthStart)) {
-      if (!dryRun) {
-        cancelAtPeriodEnd(stripeSubscription, commitment);
-      }
-      return CANCELLED_AT_PERIOD_END;
-    }
-    if (!dryRun) {
-      schedule(
-          stripeSubscription,
-          commitment,
-          stripeSubscription.getCurrentPeriodEnd(),
-          null,
-          endExclusive);
-    }
-    return SCHEDULED;
   }
 
   private void shiftToCalendarMonth(
@@ -220,23 +194,7 @@ public class SubscriptionCalendarAlignmentService {
             .addPhase(firstPhase.build())
             .putMetadata(CALENDAR_ALIGNED_METADATA_KEY, "true")
             .putMetadata(COMMITMENT_METADATA_KEY, commitment.getId());
-    var firstMonthStart =
-        Instant.ofEpochSecond(firstPhaseEndEpochSecond).atZone(PARIS).toLocalDate();
-    var monthPhaseCount = 0;
-    for (var monthStart = firstMonthStart;
-        monthStart.isBefore(endExclusive);
-        monthStart = monthStart.plusMonths(1)) {
-      monthPhaseCount++;
-      var monthEndExclusive = monthStart.plusMonths(1);
-      var isLastAllowedPhase = monthPhaseCount == MAX_SCHEDULE_PHASES - 1;
-      if (isLastAllowedPhase || monthEndExclusive.isAfter(endExclusive)) {
-        monthEndExclusive = endExclusive;
-      }
-      update.addPhase(monthPhaseOf(items, monthEndExclusive));
-      if (!monthEndExclusive.equals(monthStart.plusMonths(1))) {
-        break;
-      }
-    }
+    update.addPhase(monthPhaseOf(items, endExclusive));
     stripeClient.subscriptionSchedules().update(schedule.getId(), update.build());
   }
 
@@ -286,14 +244,15 @@ public class SubscriptionCalendarAlignmentService {
                 recurring != null && STRIPE_YEARLY_INTERVAL.equals(recurring.getInterval()));
   }
 
-  private static LocalDate nextCalendarMonthStartOf(Long periodEndEpochSecond) {
-    var date = Instant.ofEpochSecond(periodEndEpochSecond).atZone(PARIS).toLocalDate();
-    return date.withDayOfMonth(1).plusMonths(1);
+  private static boolean isBilledOnTheFirstInUtcAndParis(Long periodEndEpochSecond) {
+    var instant = Instant.ofEpochSecond(periodEndEpochSecond);
+    return instant.atZone(ZoneOffset.UTC).getDayOfMonth() == 1
+        && instant.atZone(PARIS).getDayOfMonth() == 1;
   }
 
-  private static Optional<LocalDate> calendarMonthStartOf(Long periodEndEpochSecond) {
+  private static LocalDate nextCalendarMonthStartOf(Long periodEndEpochSecond) {
     var date = Instant.ofEpochSecond(periodEndEpochSecond).atZone(PARIS).toLocalDate();
-    return date.getDayOfMonth() == 1 ? Optional.of(date) : Optional.empty();
+    return date.getDayOfMonth() == 1 ? date : date.withDayOfMonth(1).plusMonths(1);
   }
 
   private Optional<UserSubscriptionCommitment> activeCommitmentOf(String userId) {
@@ -311,6 +270,6 @@ public class SubscriptionCalendarAlignmentService {
   }
 
   private static long epochSecondOf(LocalDate date) {
-    return date.atStartOfDay(PARIS).toEpochSecond();
+    return date.atStartOfDay(ZoneOffset.UTC).toEpochSecond();
   }
 }

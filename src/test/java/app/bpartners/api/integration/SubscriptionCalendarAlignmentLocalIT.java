@@ -68,7 +68,7 @@ class SubscriptionCalendarAlignmentLocalIT {
       assertEquals(SCHEDULED, outcomes.values().iterator().next());
       var phases = onlyScheduleOf(stripe, customer.getId()).getPhases();
       assertEquals(epochSecondOf(anchorDate), phases.get(0).getEndDate());
-      assertEquals(epochSecondOf(expectedStopDate), phases.get(1).getEndDate());
+      assertEquals(epochSecondOf(expectedStopDate), phases.getLast().getEndDate());
 
       advanceClockMonthByMonth(stripe, clock.getId(), expectedStopDate.plusDays(2));
 
@@ -114,7 +114,7 @@ class SubscriptionCalendarAlignmentLocalIT {
       assertEquals(epochSecondOf(shiftDate), shifted.getCurrentPeriodEnd());
       var phases = onlyScheduleOf(stripe, customer.getId()).getPhases();
       assertEquals(epochSecondOf(shiftDate), phases.get(0).getEndDate());
-      assertEquals(epochSecondOf(expectedStopDate), phases.get(1).getEndDate());
+      assertEquals(epochSecondOf(expectedStopDate), phases.getLast().getEndDate());
 
       advanceClockMonthByMonth(stripe, clock.getId(), expectedStopDate.plusDays(2));
 
@@ -314,7 +314,7 @@ class SubscriptionCalendarAlignmentLocalIT {
         .filter(invoice -> invoice.getAmountDue() > 0)
         .map(Invoice::getCreated)
         .map(Instant::ofEpochSecond)
-        .map(created -> created.plus(Duration.ofHours(12)).atZone(PARIS).toLocalDate())
+        .map(created -> created.atZone(PARIS).toLocalDate())
         .sorted()
         .toList();
   }
@@ -328,7 +328,7 @@ class SubscriptionCalendarAlignmentLocalIT {
         .stream()
         .map(Invoice::getCreated)
         .map(Instant::ofEpochSecond)
-        .map(created -> created.plus(Duration.ofHours(12)).atZone(PARIS).toLocalDate())
+        .map(created -> created.atZone(PARIS).toLocalDate())
         .sorted()
         .toList();
   }

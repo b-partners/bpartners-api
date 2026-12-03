@@ -129,8 +129,7 @@ class SubscriptionCalendarAlignmentServiceTest {
   }
 
   @Test
-  void bills_on_the_first_of_every_month_in_paris_across_daylight_saving_changes()
-      throws Exception {
+  void never_exceeds_stripe_phase_limit_and_last_phase_covers_remaining_months() throws Exception {
     var firstOfDecember = LocalDate.of(2026, 12, 1);
     givenCommitmentEndingOn(LocalDate.of(2027, 11, 15));
     var billedOnTheFirst = monthlySubscription("sub_1", true);
@@ -142,8 +141,8 @@ class SubscriptionCalendarAlignmentServiceTest {
     var captor = ArgumentCaptor.forClass(SubscriptionScheduleUpdateParams.class);
     verify(scheduleService).update(anyString(), captor.capture());
     var phases = captor.getValue().getPhases();
-    assertEquals(12, phases.size());
-    for (var index = 1; index < phases.size(); index++) {
+    assertEquals(10, phases.size());
+    for (var index = 1; index < phases.size() - 1; index++) {
       assertEquals(
           firstOfDecember.plusMonths(index).atStartOfDay(PARIS).toEpochSecond(),
           phases.get(index).getEndDate());

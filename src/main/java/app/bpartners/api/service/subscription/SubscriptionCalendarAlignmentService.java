@@ -43,6 +43,7 @@ public class SubscriptionCalendarAlignmentService {
   public static final String CALENDAR_ALIGNED_METADATA_KEY = "calendar_aligned";
   public static final String COMMITMENT_METADATA_KEY = "user_subscription_commitment_id";
   private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+  private static final int MAX_SCHEDULE_PHASES = 10;
   private static final String ACTIVE_STATUS = "active";
   private static final String STRIPE_YEARLY_INTERVAL = "year";
 
@@ -221,13 +222,20 @@ public class SubscriptionCalendarAlignmentService {
             .putMetadata(COMMITMENT_METADATA_KEY, commitment.getId());
     var firstMonthStart =
         Instant.ofEpochSecond(firstPhaseEndEpochSecond).atZone(PARIS).toLocalDate();
+    var monthPhaseCount = 0;
     for (var monthStart = firstMonthStart;
         monthStart.isBefore(endExclusive);
         monthStart = monthStart.plusMonths(1)) {
+      monthPhaseCount++;
       var monthEndExclusive = monthStart.plusMonths(1);
-      update.addPhase(
-          monthPhaseOf(
-              items, monthEndExclusive.isAfter(endExclusive) ? endExclusive : monthEndExclusive));
+      var isLastAllowedPhase = monthPhaseCount == MAX_SCHEDULE_PHASES - 1;
+      if (isLastAllowedPhase || monthEndExclusive.isAfter(endExclusive)) {
+        monthEndExclusive = endExclusive;
+      }
+      update.addPhase(monthPhaseOf(items, monthEndExclusive));
+      if (!monthEndExclusive.equals(monthStart.plusMonths(1))) {
+        break;
+      }
     }
     stripeClient.subscriptionSchedules().update(schedule.getId(), update.build());
   }

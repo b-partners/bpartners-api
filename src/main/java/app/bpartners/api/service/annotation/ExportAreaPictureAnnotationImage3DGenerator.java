@@ -275,24 +275,6 @@ public class ExportAreaPictureAnnotationImage3DGenerator {
     drawStrokePolygon(g2d, transform, pan, 1f, false);
   }
 
-  public BufferedImage generateBaseImageWithHighlightedPan(
-      BufferedImage baseImage,
-      Transform transform,
-      ExportAreaPictureAnnotation3DPan panToHighlight) {
-    var panImage = BufferedImageFactory.make(baseImage);
-    var g2d = Graphics2DFactory.make(panImage);
-
-    var rawPolygon = RawCoordinates.from(requireNonNull(panToHighlight.getPolygon()));
-    var polygon = transform.apply(rawPolygon);
-
-    drawFillPolygon(g2d, SELECTED_PAN_COLOR, polygon);
-    drawStrokePolygon(g2d, BLACK, POLYGON_STROKE, polygon);
-
-    g2d.dispose();
-
-    return panImage;
-  }
-
   public BufferedImage generatePanImageWithMeasurements(
       ExportAreaPictureAnnotation3DPan pan, boolean flipX) {
     var imageContext = getImageContext(pan);

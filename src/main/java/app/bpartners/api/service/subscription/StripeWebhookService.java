@@ -3,9 +3,12 @@ package app.bpartners.api.service.subscription;
 import static app.bpartners.api.model.subscription.BillingInterval.MONTHLY;
 import static app.bpartners.api.service.subscription.StripeCreditPurchaseService.CREDIT_PURCHASE_ID_METADATA_KEY;
 import static app.bpartners.api.service.subscription.StripeSetupService.isPaymentMethodReplacement;
+import static app.bpartners.api.service.subscription.StripeSubscriptionSyncService.DASHBOARD_ORIGIN;
+import static app.bpartners.api.service.subscription.StripeSubscriptionSyncService.ORIGIN_METADATA_KEY;
 import static app.bpartners.api.service.subscription.StripeUpgradeService.UPGRADE_METADATA_KEY;
 
 import app.bpartners.api.endpoint.event.EventProducer;
+import app.bpartners.api.endpoint.event.model.SubscriptionCalendarAlignmentRequested;
 import app.bpartners.api.endpoint.event.model.SubscriptionPaymentFailureNotificationRequested;
 import app.bpartners.api.endpoint.event.model.UserDefaultPaymentMethodBackfillRequested;
 import app.bpartners.api.model.UserSubscriptionProduct;
@@ -237,7 +240,25 @@ public class StripeWebhookService {
     var stripeSubscription = extractStripeObject(event, Subscription.class);
     if (stripeSubscription != null) {
       stripeSubscriptionSyncService.syncCreated(stripeSubscription);
+      requestCalendarAlignmentIfFromDashboard(stripeSubscription);
     }
+  }
+
+  private void requestCalendarAlignmentIfFromDashboard(Subscription stripeSubscription) {
+    var metadata = stripeSubscription.getMetadata();
+    if (metadata == null || !DASHBOARD_ORIGIN.equals(metadata.get(ORIGIN_METADATA_KEY))) {
+      return;
+    }
+    userRepository
+        .findByStripeCustomerId(stripeSubscription.getCustomer())
+        .ifPresent(
+            user ->
+                eventProducer.accept(
+                    List.of(
+                        SubscriptionCalendarAlignmentRequested.builder()
+                            .userId(user.getId())
+                            .dryRun(false)
+                            .build())));
   }
 
   private void handleSubscriptionUpdated(Event event) {

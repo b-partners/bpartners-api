@@ -464,11 +464,20 @@ public class SubscriptionPaymentInvoiceRequestedService
     var userIdentifier = subscriptionPayment.getUserId();
     var refundedInvoiceIds =
         Set.copyOf(subscriptionPaymentRepository.findRefundedInvoiceIdsByUserId(userIdentifier));
+    var paymentPeriodStart = billingPeriodStart(subscriptionPayment);
     return subscriptionInvoicePeriodRepository.findByUserId(userIdentifier).stream()
         .filter(period -> !refundedInvoiceIds.contains(period.getInvoiceId()))
         .filter(period -> period.getPeriodEndDatetime() != null)
-        .filter(period -> !periodEndDateOf(period).isAfter(commitmentEnd))
+        .filter(
+            period ->
+                !periodEndDateOf(period).isAfter(commitmentEnd)
+                    || startsBefore(period, paymentPeriodStart))
         .max(comparing(this::periodEndDateOf));
+  }
+
+  private boolean startsBefore(SubscriptionInvoicePeriod period, LocalDate date) {
+    return period.getPeriodStartDatetime() != null
+        && period.getPeriodStartDatetime().atZone(PARIS).toLocalDate().isBefore(date);
   }
 
   private Optional<SubscriptionInvoicePeriod> invoicedPeriodRunningAt(

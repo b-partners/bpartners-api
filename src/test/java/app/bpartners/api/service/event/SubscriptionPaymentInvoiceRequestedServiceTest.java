@@ -546,6 +546,38 @@ class SubscriptionPaymentInvoiceRequestedServiceTest {
   }
 
   @Test
+  void monthly_renewal_is_attached_to_an_earlier_invoice_running_past_the_commitment_end() {
+    givenDefaultUsersAndCustomer();
+    when(userSubscriptionCommitmentRepository.findAllByUserId("subscriber_id"))
+        .thenReturn(
+            List.of(
+                UserSubscriptionCommitment.builder()
+                    .commitmentStartDatetime(Instant.parse("2026-09-27T22:00:00Z"))
+                    .commitmentEndDatetime(Instant.parse("2027-08-31T22:00:00Z"))
+                    .build()));
+    givenInvoicedPeriods(
+        invoicedPeriod("october_invoice_id", LocalDate.of(2026, 10, 1), LocalDate.of(2027, 9, 30)));
+    var renewal =
+        monthlyCommitmentPayment()
+            .periodStartDatetime(Instant.parse("2026-11-30T22:00:00Z"))
+            .periodEndDatetime(Instant.parse("2026-12-30T21:59:59Z"))
+            .paymentDatetime(Instant.parse("2026-11-30T23:01:16Z"))
+            .build();
+    givenPayment(renewal);
+
+    subject.accept(someEvent());
+
+    verify(invoiceService, never()).crupdateSubscriptionInvoice(any());
+    verify(eventProducer, never()).accept(anyList());
+    verify(subscriptionPaymentService)
+        .invoicedBy(
+            renewal,
+            "october_invoice_id",
+            parisStartOfDay(LocalDate.of(2026, 10, 1)),
+            parisStartOfDay(LocalDate.of(2027, 9, 30)));
+  }
+
+  @Test
   void monthly_commitment_ignores_a_refunded_already_invoiced_period() {
     givenDefaultUsersAndCustomer();
     when(userSubscriptionCommitmentRepository.findAllByUserId("subscriber_id"))

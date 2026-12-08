@@ -25,6 +25,8 @@ import app.bpartners.api.payment.StripeConf;
 import app.bpartners.api.payment.UserSubscriptionConf;
 import app.bpartners.api.repository.CustomerRepository;
 import app.bpartners.api.repository.UserRepository;
+import app.bpartners.api.repository.jpa.SubscriptionInvoicePeriodRepository;
+import app.bpartners.api.repository.jpa.SubscriptionPaymentRepository;
 import app.bpartners.api.repository.jpa.SubscriptionProductRepository;
 import app.bpartners.api.repository.jpa.UserStripeCustomerEmailCorrespondenceJpaRepository;
 import app.bpartners.api.repository.jpa.UserSubscriptionEligibleJpaRepository;
@@ -68,6 +70,8 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
   UserStripeCustomerEmailCorrespondenceJpaRepository
       userStripeCustomerEmailCorrespondenceJpaRepositoryMock = mock();
   SubscriptionProductRepository subscriptionProductRepositoryMock = mock();
+  SubscriptionInvoicePeriodRepository subscriptionInvoicePeriodRepositoryMock = mock();
+  SubscriptionPaymentRepository subscriptionPaymentRepositoryMock = mock();
   SubscriptionCustomerResolver subscriptionCustomerResolver =
       new SubscriptionCustomerResolver(
           customerRepositoryMock,
@@ -85,7 +89,9 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
           stripeFactoryMock,
           stripeInvoiceServiceMock,
           new SubscriptionInvoiceTitleComputer(customDateFormatter),
-          subscriptionProductRepositoryMock);
+          subscriptionProductRepositoryMock,
+          subscriptionInvoicePeriodRepositoryMock,
+          subscriptionPaymentRepositoryMock);
 
   @BeforeEach
   void setUp() {
@@ -106,6 +112,87 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
                     .freeUsageThreshold(20L)
                     .overageUnitPriceInCents(200L)
                     .build()));
+  }
+
+  @Test
+  void skips_the_invoice_when_the_billed_month_is_already_covered_by_an_invoiced_period() {
+    var subscribedUser = givenSubscribedUserToDebit();
+    when(subscriptionInvoicePeriodRepositoryMock.findByUserId("userToDebitId"))
+        .thenReturn(List.of(periodOverLastMonth("covering_invoice_id")));
+
+    subject.accept(monthlyRequestFor(subscribedUser));
+
+    verify(stripeInvoiceServiceMock, never()).getUpcomingStripeInvoice(any());
+    verify(invoiceServiceMock, never()).crupdateSubscriptionInvoice(any());
+  }
+
+  @Test
+  void does_not_skip_when_the_covering_invoice_was_refunded() {
+    var subscribedUser = givenSubscribedUserToDebit();
+    when(subscriptionInvoicePeriodRepositoryMock.findByUserId("userToDebitId"))
+        .thenReturn(List.of(periodOverLastMonth("refunded_invoice_id")));
+    when(subscriptionPaymentRepositoryMock.findRefundedInvoiceIdsByUserId("userToDebitId"))
+        .thenReturn(List.of("refunded_invoice_id"));
+
+    acceptIgnoringLaterFailure(monthlyRequestFor(subscribedUser));
+
+    verify(stripeInvoiceServiceMock).getUpcomingStripeInvoice(any());
+  }
+
+  @Test
+  void does_not_skip_when_the_invoiced_period_ends_before_the_billed_month() {
+    var subscribedUser = givenSubscribedUserToDebit();
+    var lastMonthStart = temporalUtils.startOfLastMonthInstant();
+    when(subscriptionInvoicePeriodRepositoryMock.findByUserId("userToDebitId"))
+        .thenReturn(
+            List.of(
+                SubscriptionInvoicePeriod.builder()
+                    .userId("userToDebitId")
+                    .invoiceId("older_invoice_id")
+                    .periodStartDatetime(lastMonthStart.minus(90, DAYS))
+                    .periodEndDatetime(lastMonthStart.minus(2, DAYS))
+                    .build()));
+
+    acceptIgnoringLaterFailure(monthlyRequestFor(subscribedUser));
+
+    verify(stripeInvoiceServiceMock).getUpcomingStripeInvoice(any());
+  }
+
+  private void acceptIgnoringLaterFailure(MonthlySubscriptionInvoiceRequested event) {
+    try {
+      subject.accept(event);
+    } catch (RuntimeException ignored) {
+      return;
+    }
+  }
+
+  private User givenSubscribedUserToDebit() {
+    var subscriptionEligibilityMock = mock(UserSubscriptionEligible.class);
+    when(subscriptionEligibilityMock.hasFreeTrialPeriodActive()).thenReturn(false);
+    var userSubscriptionMock = mock(UserSubscription.class);
+    when(userSubscriptionMock.hasValidSubscription()).thenReturn(true);
+    var subscribedUser = User.builder().id("userToDebitId").userSubscriptionId("sub_id").build();
+    when(subscriptionEligibleJpaRepositoryMock.findByUserId("userToDebitId"))
+        .thenReturn(Optional.of(subscriptionEligibilityMock));
+    when(subscriptionServiceMock.getSubscriptionByUser(subscribedUser))
+        .thenReturn(userSubscriptionMock);
+    return subscribedUser;
+  }
+
+  private SubscriptionInvoicePeriod periodOverLastMonth(String invoiceId) {
+    return SubscriptionInvoicePeriod.builder()
+        .userId("userToDebitId")
+        .invoiceId(invoiceId)
+        .periodStartDatetime(temporalUtils.startOfLastMonthInstant().minus(30, DAYS))
+        .periodEndDatetime(temporalUtils.startOfLastMonthInstant().plus(300, DAYS))
+        .build();
+  }
+
+  private MonthlySubscriptionInvoiceRequested monthlyRequestFor(User userToDebit) {
+    return MonthlySubscriptionInvoiceRequested.builder()
+        .userToCredit(User.builder().id("userToCreditId").build())
+        .userToAttemptDebit(userToDebit)
+        .build();
   }
 
   @Test

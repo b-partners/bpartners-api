@@ -2,6 +2,7 @@ package app.bpartners.api.endpoint.rest.validator;
 
 import static app.bpartners.api.endpoint.rest.model.CrupdateInvoice.PaymentTypeEnum.CASH;
 import static app.bpartners.api.endpoint.rest.model.CrupdateInvoice.PaymentTypeEnum.IN_INSTALMENT;
+import static java.lang.Boolean.TRUE;
 
 import app.bpartners.api.endpoint.rest.model.CreateProduct;
 import app.bpartners.api.endpoint.rest.model.CrupdateInvoice;
@@ -59,6 +60,9 @@ public class CrupdateInvoiceValidator implements Consumer<CrupdateInvoice> {
         && !invoice.getPaymentRegulations().isEmpty()) {
       exceptionBuilder.append(
           "Only invoice with payment type IN_INSTALMENT handles multiple payments");
+    }
+    if (TRUE.equals(invoice.getCreditNote()) && invoice.getPaymentType() == IN_INSTALMENT) {
+      exceptionBuilder.append("Credit note only supports the CASH payment type. ");
     }
     if (invoice.getPaymentType() == CASH && invoice.getPaymentRegulations() == null) {
       invoice.setPaymentRegulations(List.of());

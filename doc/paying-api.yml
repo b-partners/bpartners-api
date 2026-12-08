@@ -1849,6 +1849,12 @@ components:
           $ref: '#/components/schemas/PaymentMethod'
         idAreaPicture:
           type: string
+        creditNote:
+          type: boolean
+          description: |
+            When `true`, the invoice is a credit note (avoir). Product unit prices are sent as positive
+            amounts and are stored and returned as negative, so every total of the invoice is negative.
+            Only the `CASH` payment type is supported for credit notes.
     CrupdateInvoice:
       allOf:
         - $ref: '#/components/schemas/CrupdateInvoiceTemplate'

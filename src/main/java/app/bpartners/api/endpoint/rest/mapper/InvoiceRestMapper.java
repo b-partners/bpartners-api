@@ -11,6 +11,7 @@ import static app.bpartners.api.model.mapper.InvoiceMapper.computePriceWithoutDi
 import static app.bpartners.api.model.mapper.InvoiceMapper.computeTotalPriceWithVatAndDiscount;
 import static app.bpartners.api.model.mapper.InvoiceMapper.computeTotalVatWithDiscount;
 import static app.bpartners.api.service.utils.FractionUtils.parseFraction;
+import static java.lang.Boolean.TRUE;
 
 import app.bpartners.api.endpoint.rest.model.CrupdateInvoice;
 import app.bpartners.api.endpoint.rest.model.Invoice;
@@ -89,6 +90,7 @@ public class InvoiceRestMapper {
         .toPayAt(toPayAt)
         .paymentMethod(domain.getPaymentMethod())
         .idAreaPicture(domain.getIdAreaPicture())
+        .creditNote(domain.isCreditNote())
         .globalDiscount(
             new InvoiceDiscount()
                 .percentValue(
@@ -164,7 +166,8 @@ public class InvoiceRestMapper {
 
     app.bpartners.api.model.InvoiceDiscount discountDomain = getDiscount(discount);
     Fraction discountAsPercent = discountDomain.getPercentValue();
-    List<InvoiceProduct> invoiceProducts = getProducts(rest);
+    boolean creditNote = TRUE.equals(rest.getCreditNote());
+    List<InvoiceProduct> invoiceProducts = getProducts(rest, creditNote);
     return app.bpartners.api.model.Invoice.builder()
         .id(id)
         .title(rest.getTitle())
@@ -195,6 +198,7 @@ public class InvoiceRestMapper {
         .discount(discountDomain)
         .paymentMethod(paymentMethod)
         .idAreaPicture(rest.getIdAreaPicture())
+        .creditNote(creditNote)
         .build();
   }
 
@@ -280,10 +284,24 @@ public class InvoiceRestMapper {
         : rest.getPaymentRegulations().stream().map(this::toDomain).toList();
   }
 
-  private List<InvoiceProduct> getProducts(CrupdateInvoice rest) {
-    return rest.getProducts() == null
-        ? List.of()
-        : rest.getProducts().stream().map(productRestMapper::toInvoiceDomain).toList();
+  private List<InvoiceProduct> getProducts(CrupdateInvoice rest, boolean creditNote) {
+    if (rest.getProducts() == null) {
+      return List.of();
+    }
+    return rest.getProducts().stream()
+        .map(productRestMapper::toInvoiceDomain)
+        .map(product -> creditNote ? withNegativeUnitPrice(product) : product)
+        .toList();
+  }
+
+  private InvoiceProduct withNegativeUnitPrice(InvoiceProduct product) {
+    Fraction unitPrice = product.getUnitPrice();
+    boolean alreadyNegative = unitPrice.getNumerator().signum() <= 0;
+    if (!alreadyNegative) {
+      product.setUnitPrice(
+          new Fraction(unitPrice.getNumerator().negate(), unitPrice.getDenominator()));
+    }
+    return product;
   }
 
   private List<Product> getProducts(app.bpartners.api.model.Invoice domain) {

@@ -114,6 +114,12 @@ public class SubscriptionPaymentInvoiceRequestedService
       return Optional.empty();
     }
 
+    var existingCoverage = invoicedPeriodCoveringPaymentOf(subscriptionPayment);
+    if (existingCoverage.isPresent()) {
+      attachToCoveringInvoice(subscriptionPayment, existingCoverage.get());
+      return Optional.empty();
+    }
+
     var monthlyBilling = monthlyBillingOf(subscriptionPayment);
     if (monthlyBilling.alreadyInvoiced()) {
       attachToCoveringInvoice(subscriptionPayment, monthlyBilling.coveringPeriod());
@@ -162,6 +168,10 @@ public class SubscriptionPaymentInvoiceRequestedService
       SubscriptionPayment subscriptionPayment,
       LocalDate simulatedCoverageEnd,
       LocalDate simulatedCommitmentEnd) {
+    var existingCoverage = invoicedPeriodCoveringPaymentOf(subscriptionPayment);
+    if (existingCoverage.isPresent()) {
+      return new BillingPreview(null, periodEndDateOf(existingCoverage.get()), 0, true);
+    }
     if (subscriptionPayment.getBillingInterval() != BillingInterval.MONTHLY
         || startsAfterItsPayment(subscriptionPayment)) {
       return previewOwnPaidPeriod(subscriptionPayment);
@@ -370,6 +380,43 @@ public class SubscriptionPaymentInvoiceRequestedService
     return billedPeriod == null
         ? "Facture d'abonnement du " + customDateFormatter.formatFrenchDate(paidAt)
         : "Facture d'abonnement " + billedPeriod;
+  }
+
+  private Optional<SubscriptionInvoicePeriod> invoicedPeriodCoveringPaymentOf(
+      SubscriptionPayment subscriptionPayment) {
+    if (!excludesAlreadyInvoicedPeriods) {
+      return Optional.empty();
+    }
+    var userIdentifier = subscriptionPayment.getUserId();
+    var paymentPeriodStart = billingPeriodStart(subscriptionPayment);
+    var requiredCoverageEnd =
+        billingPeriodEnd(subscriptionPayment, paymentPeriodStart).minusDays(1);
+    var refundedInvoiceIds =
+        Set.copyOf(subscriptionPaymentRepository.findRefundedInvoiceIdsByUserId(userIdentifier));
+    var sameIntervalInvoiceIds =
+        Set.copyOf(
+            subscriptionPaymentRepository.findByUserIdAndInvoiceIdIsNotNull(userIdentifier).stream()
+                .filter(other -> !other.getId().equals(subscriptionPayment.getId()))
+                .filter(
+                    other ->
+                        other.getBillingInterval() == subscriptionPayment.getBillingInterval())
+                .map(SubscriptionPayment::getInvoiceId)
+                .toList());
+    return subscriptionInvoicePeriodRepository.findByUserId(userIdentifier).stream()
+        .filter(period -> sameIntervalInvoiceIds.contains(period.getInvoiceId()))
+        .filter(period -> !refundedInvoiceIds.contains(period.getInvoiceId()))
+        .filter(
+            period ->
+                period.getPeriodStartDatetime() != null && period.getPeriodEndDatetime() != null)
+        .filter(
+            period ->
+                !period
+                    .getPeriodStartDatetime()
+                    .atZone(PARIS)
+                    .toLocalDate()
+                    .isAfter(paymentPeriodStart))
+        .filter(period -> !periodEndDateOf(period).isBefore(requiredCoverageEnd))
+        .max(comparing(this::periodEndDateOf));
   }
 
   private MonthlyBilling monthlyBillingOf(SubscriptionPayment subscriptionPayment) {

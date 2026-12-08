@@ -578,6 +578,106 @@ class SubscriptionPaymentInvoiceRequestedServiceTest {
   }
 
   @Test
+  void a_stripe_event_billing_a_period_after_its_payment_is_attached_to_the_covering_invoice() {
+    givenDefaultUsersAndCustomer();
+    givenEarlierInvoicedPayment("october_invoice_id", BillingInterval.MONTHLY);
+    givenInvoicedPeriods(
+        invoicedPeriod("october_invoice_id", LocalDate.of(2026, 10, 1), LocalDate.of(2027, 8, 31)));
+    var januaryPayment =
+        monthlyCommitmentPayment()
+            .periodStartDatetime(Instant.parse("2026-12-31T23:00:00Z"))
+            .periodEndDatetime(Instant.parse("2027-01-31T23:00:00Z"))
+            .paymentDatetime(Instant.parse("2026-12-30T10:00:00Z"))
+            .build();
+    givenPayment(januaryPayment);
+
+    subject.accept(someEvent());
+
+    verify(invoiceService, never()).crupdateSubscriptionInvoice(any());
+    verify(eventProducer, never()).accept(anyList());
+    verify(subscriptionPaymentService)
+        .invoicedBy(
+            januaryPayment,
+            "october_invoice_id",
+            parisStartOfDay(LocalDate.of(2026, 10, 1)),
+            parisStartOfDay(LocalDate.of(2027, 8, 31)));
+  }
+
+  @Test
+  void a_yearly_stripe_event_is_attached_to_an_invoice_already_covering_its_year() {
+    givenDefaultUsersAndCustomer();
+    givenEarlierInvoicedPayment("yearly_invoice_id", BillingInterval.YEARLY);
+    givenInvoicedPeriods(
+        invoicedPeriod("yearly_invoice_id", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
+    var yearlyPayment = someYearlyPayment().build();
+    givenPayment(yearlyPayment);
+
+    subject.accept(someEvent());
+
+    verify(invoiceService, never()).crupdateSubscriptionInvoice(any());
+    verify(eventProducer, never()).accept(anyList());
+    verify(subscriptionPaymentService)
+        .invoicedBy(
+            yearlyPayment,
+            "yearly_invoice_id",
+            parisStartOfDay(LocalDate.of(2026, 1, 1)),
+            parisStartOfDay(LocalDate.of(2026, 12, 31)));
+  }
+
+  @Test
+  void a_period_covered_by_an_invoice_of_another_billing_interval_is_still_invoiced() {
+    givenDefaultUsersAndCustomer();
+    givenEarlierInvoicedPayment("monthly_invoice_id", BillingInterval.MONTHLY);
+    givenInvoicedPeriods(
+        invoicedPeriod("monthly_invoice_id", LocalDate.of(2025, 12, 1), LocalDate.of(2027, 1, 31)));
+    givenPayment(someYearlyPayment().build());
+
+    subject.accept(someEvent());
+
+    verify(invoiceService).crupdateSubscriptionInvoice(any());
+  }
+
+  @Test
+  void a_period_covered_only_by_a_refunded_invoice_is_invoiced_again() {
+    givenDefaultUsersAndCustomer();
+    givenEarlierInvoicedPayment("yearly_invoice_id", BillingInterval.YEARLY);
+    givenInvoicedPeriods(
+        invoicedPeriod("yearly_invoice_id", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
+    when(subscriptionPaymentRepository.findRefundedInvoiceIdsByUserId("subscriber_id"))
+        .thenReturn(List.of("yearly_invoice_id"));
+    givenPayment(someYearlyPayment().build());
+
+    subject.accept(someEvent());
+
+    verify(invoiceService).crupdateSubscriptionInvoice(any());
+  }
+
+  @Test
+  void a_yearly_period_only_partly_covered_is_invoiced() {
+    givenDefaultUsersAndCustomer();
+    givenEarlierInvoicedPayment("yearly_invoice_id", BillingInterval.YEARLY);
+    givenInvoicedPeriods(
+        invoicedPeriod("yearly_invoice_id", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30)));
+    givenPayment(someYearlyPayment().build());
+
+    subject.accept(someEvent());
+
+    verify(invoiceService).crupdateSubscriptionInvoice(any());
+  }
+
+  private void givenEarlierInvoicedPayment(String invoiceId, BillingInterval billingInterval) {
+    when(subscriptionPaymentRepository.findByUserIdAndInvoiceIdIsNotNull("subscriber_id"))
+        .thenReturn(
+            List.of(
+                SubscriptionPayment.builder()
+                    .id("earlier_payment_id")
+                    .userId("subscriber_id")
+                    .billingInterval(billingInterval)
+                    .invoiceId(invoiceId)
+                    .build()));
+  }
+
+  @Test
   void monthly_commitment_ignores_a_refunded_already_invoiced_period() {
     givenDefaultUsersAndCustomer();
     when(userSubscriptionCommitmentRepository.findAllByUserId("subscriber_id"))

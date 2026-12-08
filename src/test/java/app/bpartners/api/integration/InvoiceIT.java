@@ -206,7 +206,8 @@ class InvoiceIT extends S3MockedThirdParties {
             .updatedAt(actual.getUpdatedAt())
             .createdAt(actual.getCreatedAt())
             .customer(actual.getCustomer())
-            .paymentMethod(UNKNOWN),
+            .paymentMethod(UNKNOWN)
+            .creditNote(false),
         actual);
   }
 

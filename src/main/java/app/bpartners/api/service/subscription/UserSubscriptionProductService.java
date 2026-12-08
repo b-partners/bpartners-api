@@ -100,11 +100,6 @@ public class UserSubscriptionProductService {
     return created;
   }
 
-  public Optional<SubscriptionProduct> findActiveSubscriptionProduct(String userId) {
-    return findActiveUserSubscriptionProduct(userId)
-        .map(UserSubscriptionProduct::getSubscriptionProduct);
-  }
-
   public Optional<UserSubscriptionProduct> findActiveUserSubscriptionProduct(String userId) {
     return userSubscriptionProductJpaRepository.findAllActiveByUserId(userId, now()).stream()
         .findFirst();

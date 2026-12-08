@@ -375,6 +375,7 @@ public class InvoiceTestUtils {
         .paymentRegulations(List.of())
         .paymentType(CASH)
         .paymentMethod(PaymentMethod.CASH)
+        .creditNote(false)
         .metadata(Map.of());
   }
 
@@ -398,6 +399,7 @@ public class InvoiceTestUtils {
         .totalPriceWithoutDiscount(1000)
         .globalDiscount(new InvoiceDiscount().amountValue(0).percentValue(0))
         .paymentMethod(CHEQUE)
+        .creditNote(false)
         .metadata(Map.of());
   }
 
@@ -417,6 +419,7 @@ public class InvoiceTestUtils {
         .delayPenaltyPercent(DEFAULT_DELAY_PENALTY_PERCENT)
         .globalDiscount(new InvoiceDiscount().percentValue(0).amountValue(0))
         .paymentMethod(UNKNOWN)
+        .creditNote(false)
         .metadata(Map.of());
   }
 
@@ -471,6 +474,7 @@ public class InvoiceTestUtils {
         .totalVat(100)
         .totalPriceWithoutVat(1000)
         .totalPriceWithoutDiscount(1000)
+        .creditNote(false)
         .metadata(Map.of())
         .paymentMethod(BANK_TRANSFER)
         .globalDiscount(new InvoiceDiscount().amountValue(0).percentValue(0));

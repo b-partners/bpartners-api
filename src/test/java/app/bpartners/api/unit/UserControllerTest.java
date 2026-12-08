@@ -61,6 +61,7 @@ class UserControllerTest {
           userSubscriptionTrialServiceMock,
           subscriptionTrialRestMapperMock,
           subscriptionTrialEligibilityRestMapperMock,
+          mock(),
           mock());
 
   @Test

@@ -76,13 +76,6 @@ public class TemporalUtils {
     };
   }
 
-  public LocalDate getLastDayOfInstant(Instant t) {
-    ZoneId zone = ZONE_ID_OF_EUROPE_PARIS;
-    return t.atZone(zone)
-        .toLocalDate()
-        .withDayOfMonth(t.atZone(zone).toLocalDate().lengthOfMonth());
-  }
-
   public Instant endOfMonth() {
     return endOfActualMonth()
         .atTime(23, 59, 59, 999_999_999)

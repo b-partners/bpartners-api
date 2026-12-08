@@ -26,7 +26,6 @@ import app.bpartners.api.model.User;
 import app.bpartners.api.model.UserSubscriptionCommitment;
 import app.bpartners.api.model.UserSubscriptionCommitmentAutoRenewalStatusHistory;
 import app.bpartners.api.model.activity.UserActivity;
-import app.bpartners.api.model.activity.UserActivitySummary;
 import app.bpartners.api.model.exception.ApiException;
 import app.bpartners.api.model.exception.BadRequestException;
 import app.bpartners.api.model.exception.NotFoundException;
@@ -113,32 +112,6 @@ public class SubscriptionService {
                     .creationDatetime(tracking.getCreationDatetime())
                     .activityUnit(UNIT)
                     .build())
-        .toList();
-  }
-
-  public List<UserActivitySummary> computeMonthlySubscriptionVariableConsumption(User user) {
-    var consumptionLogs =
-        findConsumptionLogsByUserId(
-            user.getId(),
-            temporalUtils.startOfLastMonthInstant(),
-            temporalUtils.endOfLastMonthInstant());
-    return calculateUsageByType(consumptionLogs);
-  }
-
-  private List<UserActivitySummary> calculateUsageByType(List<UserActivity> logs) {
-    if (logs == null || logs.isEmpty()) {
-      return List.of();
-    }
-
-    var consumptionTypeLongMap =
-        logs.stream()
-            .collect(
-                Collectors.groupingBy(
-                    UserActivity::getActivityType,
-                    Collectors.summingLong(UserActivity::getQuantity)));
-
-    return consumptionTypeLongMap.entrySet().stream()
-        .map(entry -> new UserActivitySummary(entry.getKey(), entry.getValue()))
         .toList();
   }
 

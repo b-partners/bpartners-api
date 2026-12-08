@@ -68,8 +68,4 @@ public class CognitoConf {
       throw new ApiException(SERVER_EXCEPTION, e);
     }
   }
-
-  public String getOauthUrl() {
-    return domain + "/oauth2/token";
-  }
 }

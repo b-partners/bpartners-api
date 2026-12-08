@@ -1,6 +1,5 @@
 package app.bpartners.api.integration.event;
 
-import static app.bpartners.api.model.activity.UserActivityType.ROOF_DETECTION_2D;
 import static app.bpartners.api.model.subscription.Subscription.SubscriptionStatus.ACTIVE;
 import static app.bpartners.api.service.utils.FractionUtils.parseFraction;
 import static java.time.Instant.now;
@@ -18,13 +17,14 @@ import app.bpartners.api.model.Customer;
 import app.bpartners.api.model.Invoice;
 import app.bpartners.api.model.InvoiceDiscount;
 import app.bpartners.api.model.User;
-import app.bpartners.api.model.activity.UserActivitySummary;
 import app.bpartners.api.model.subscription.*;
 import app.bpartners.api.model.subscription.UserSubscription;
 import app.bpartners.api.payment.StripeConf;
 import app.bpartners.api.payment.UserSubscriptionConf;
 import app.bpartners.api.repository.CustomerRepository;
 import app.bpartners.api.repository.UserRepository;
+import app.bpartners.api.repository.jpa.SubscriptionInvoicePeriodRepository;
+import app.bpartners.api.repository.jpa.SubscriptionPaymentRepository;
 import app.bpartners.api.repository.jpa.SubscriptionProductRepository;
 import app.bpartners.api.repository.jpa.UserStripeCustomerEmailCorrespondenceJpaRepository;
 import app.bpartners.api.repository.jpa.UserSubscriptionEligibleJpaRepository;
@@ -68,6 +68,8 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
   UserStripeCustomerEmailCorrespondenceJpaRepository
       userStripeCustomerEmailCorrespondenceJpaRepositoryMock = mock();
   SubscriptionProductRepository subscriptionProductRepositoryMock = mock();
+  SubscriptionInvoicePeriodRepository subscriptionInvoicePeriodRepositoryMock = mock();
+  SubscriptionPaymentRepository subscriptionPaymentRepositoryMock = mock();
   SubscriptionCustomerResolver subscriptionCustomerResolver =
       new SubscriptionCustomerResolver(
           customerRepositoryMock,
@@ -85,7 +87,9 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
           stripeFactoryMock,
           stripeInvoiceServiceMock,
           new SubscriptionInvoiceTitleComputer(customDateFormatter),
-          subscriptionProductRepositoryMock);
+          subscriptionProductRepositoryMock,
+          subscriptionInvoicePeriodRepositoryMock,
+          subscriptionPaymentRepositoryMock);
 
   @BeforeEach
   void setUp() {
@@ -109,7 +113,88 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
   }
 
   @Test
-  void test_invoice_product_for_extra_analysis() throws StripeException {
+  void skips_the_invoice_when_the_billed_month_is_already_covered_by_an_invoiced_period() {
+    var subscribedUser = givenSubscribedUserToDebit();
+    when(subscriptionInvoicePeriodRepositoryMock.findByUserId("userToDebitId"))
+        .thenReturn(List.of(periodOverLastMonth("covering_invoice_id")));
+
+    subject.accept(monthlyRequestFor(subscribedUser));
+
+    verify(stripeInvoiceServiceMock, never()).getUpcomingStripeInvoice(any());
+    verify(invoiceServiceMock, never()).crupdateSubscriptionInvoice(any());
+  }
+
+  @Test
+  void does_not_skip_when_the_covering_invoice_was_refunded() {
+    var subscribedUser = givenSubscribedUserToDebit();
+    when(subscriptionInvoicePeriodRepositoryMock.findByUserId("userToDebitId"))
+        .thenReturn(List.of(periodOverLastMonth("refunded_invoice_id")));
+    when(subscriptionPaymentRepositoryMock.findRefundedInvoiceIdsByUserId("userToDebitId"))
+        .thenReturn(List.of("refunded_invoice_id"));
+
+    acceptIgnoringLaterFailure(monthlyRequestFor(subscribedUser));
+
+    verify(stripeInvoiceServiceMock).getUpcomingStripeInvoice(any());
+  }
+
+  @Test
+  void does_not_skip_when_the_invoiced_period_ends_before_the_billed_month() {
+    var subscribedUser = givenSubscribedUserToDebit();
+    var lastMonthStart = temporalUtils.startOfLastMonthInstant();
+    when(subscriptionInvoicePeriodRepositoryMock.findByUserId("userToDebitId"))
+        .thenReturn(
+            List.of(
+                SubscriptionInvoicePeriod.builder()
+                    .userId("userToDebitId")
+                    .invoiceId("older_invoice_id")
+                    .periodStartDatetime(lastMonthStart.minus(90, DAYS))
+                    .periodEndDatetime(lastMonthStart.minus(2, DAYS))
+                    .build()));
+
+    acceptIgnoringLaterFailure(monthlyRequestFor(subscribedUser));
+
+    verify(stripeInvoiceServiceMock).getUpcomingStripeInvoice(any());
+  }
+
+  private void acceptIgnoringLaterFailure(MonthlySubscriptionInvoiceRequested event) {
+    try {
+      subject.accept(event);
+    } catch (RuntimeException ignored) {
+      return;
+    }
+  }
+
+  private User givenSubscribedUserToDebit() {
+    var subscriptionEligibilityMock = mock(UserSubscriptionEligible.class);
+    when(subscriptionEligibilityMock.hasFreeTrialPeriodActive()).thenReturn(false);
+    var userSubscriptionMock = mock(UserSubscription.class);
+    when(userSubscriptionMock.hasValidSubscription()).thenReturn(true);
+    var subscribedUser = User.builder().id("userToDebitId").userSubscriptionId("sub_id").build();
+    when(subscriptionEligibleJpaRepositoryMock.findByUserId("userToDebitId"))
+        .thenReturn(Optional.of(subscriptionEligibilityMock));
+    when(subscriptionServiceMock.getSubscriptionByUser(subscribedUser))
+        .thenReturn(userSubscriptionMock);
+    return subscribedUser;
+  }
+
+  private SubscriptionInvoicePeriod periodOverLastMonth(String invoiceId) {
+    return SubscriptionInvoicePeriod.builder()
+        .userId("userToDebitId")
+        .invoiceId(invoiceId)
+        .periodStartDatetime(temporalUtils.startOfLastMonthInstant().minus(30, DAYS))
+        .periodEndDatetime(temporalUtils.startOfLastMonthInstant().plus(300, DAYS))
+        .build();
+  }
+
+  private MonthlySubscriptionInvoiceRequested monthlyRequestFor(User userToDebit) {
+    return MonthlySubscriptionInvoiceRequested.builder()
+        .userToCredit(User.builder().id("userToCreditId").build())
+        .userToAttemptDebit(userToDebit)
+        .build();
+  }
+
+  @Test
+  void invoices_a_single_subscription_line() throws StripeException {
     var userPage = 1;
     var userToCredit = User.builder().build();
     var userToCreditId = "userToCreditId";
@@ -158,16 +243,6 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
             any(), any(), any(), any(), any(), any(), any(), anyList(), any(), any(), anyInt(),
             anyInt()))
         .thenReturn(List.of(customerToDebit));
-    var variableConsumptionUsage = 24L;
-    var consumptionUsageSummary =
-        new UserActivitySummary(ROOF_DETECTION_2D, variableConsumptionUsage);
-    when(subscriptionServiceMock.computeMonthlySubscriptionVariableConsumption(any()))
-        .thenReturn(
-            List.of(
-                consumptionUsageSummary,
-                consumptionUsageSummary,
-                consumptionUsageSummary,
-                consumptionUsageSummary));
     var invoice = Invoice.builder().customer(customerToDebit).build();
     when(invoiceServiceMock.crupdateSubscriptionInvoice(any())).thenReturn(invoice);
     when(subscriptionEligibleJpaRepositoryMock.findByUserId(userToDebitId))
@@ -184,10 +259,7 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
     var invoiceCaptor = ArgumentCaptor.forClass(Invoice.class);
     verify(invoiceServiceMock).crupdateSubscriptionInvoice(invoiceCaptor.capture());
     var invoiceCaptorValue = invoiceCaptor.getValue();
-    assertEquals(2, invoiceCaptorValue.getProducts().size());
-    assertEquals(
-        "Analyse de toîtures supplémentaire",
-        invoiceCaptorValue.getProducts().get(1).getDescription());
+    assertEquals(1, invoiceCaptorValue.getProducts().size());
   }
 
   @Test
@@ -243,8 +315,6 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
             any(), any(), any(), any(), any(), any(), any(), anyList(), any(), any(), anyInt(),
             anyInt()))
         .thenReturn(List.of(Customer.builder().name("dummy").build()));
-    when(subscriptionServiceMock.computeMonthlySubscriptionVariableConsumption(any()))
-        .thenReturn(List.of(new UserActivitySummary(ROOF_DETECTION_2D, 8L)));
     when(invoiceServiceMock.crupdateSubscriptionInvoice(any()))
         .thenReturn(Invoice.builder().customer(Customer.builder().name("dummy").build()).build());
 
@@ -257,10 +327,8 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
     var invoiceCaptor = ArgumentCaptor.forClass(Invoice.class);
     verify(invoiceServiceMock).crupdateSubscriptionInvoice(invoiceCaptor.capture());
     var products = invoiceCaptor.getValue().getProducts();
-    assertEquals(2, products.size());
+    assertEquals(1, products.size());
     assertEquals(parseFraction(700), products.getFirst().getUnitPrice());
-    assertEquals(3, products.get(1).getQuantity());
-    assertEquals(parseFraction(300), products.get(1).getUnitPrice());
   }
 
   @Test

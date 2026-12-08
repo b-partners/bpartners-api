@@ -52,6 +52,20 @@ class CrupdateInvoiceValidatorTest {
   }
 
   @Test
+  void credit_note_in_cash_is_valid() {
+    CrupdateInvoice invoice =
+        validInvoice().creditNote(true).paymentType(CrupdateInvoice.PaymentTypeEnum.CASH);
+    assertDoesNotThrow(() -> validator.accept(invoice));
+  }
+
+  @Test
+  void credit_note_in_instalment_is_invalid() {
+    CrupdateInvoice invoice =
+        validInvoice().creditNote(true).paymentType(CrupdateInvoice.PaymentTypeEnum.IN_INSTALMENT);
+    assertThrows(BadRequestException.class, () -> validator.accept(invoice));
+  }
+
+  @Test
   void invalid_invoice() {
     CrupdateInvoice invoice = new CrupdateInvoice().status(null);
     assertThrows(BadRequestException.class, () -> validator.accept(invoice));

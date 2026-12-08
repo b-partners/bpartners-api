@@ -30,10 +30,6 @@ public class Money implements Serializable {
     this.value = value;
   }
 
-  public Integer getTenths() {
-    return (getCents() * 100);
-  }
-
   public Integer getCents() {
     Double centsAsDecimal = value.getCentsAsDecimal();
     return (int) (centsAsDecimal * 100.0);

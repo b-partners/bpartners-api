@@ -5,7 +5,6 @@ import org.springframework.stereotype.Component;
 import software.amazon.awssdk.services.ssm.SsmClient;
 import software.amazon.awssdk.services.ssm.model.GetParameterRequest;
 import software.amazon.awssdk.services.ssm.model.GetParameterResponse;
-import software.amazon.awssdk.services.ssm.model.PutParameterRequest;
 import software.amazon.awssdk.services.ssm.model.SsmException;
 
 @Component
@@ -28,15 +27,5 @@ public class SsmComponent {
     } catch (SsmException e) {
       throw new ApiException(ApiException.ExceptionType.SERVER_EXCEPTION, e);
     }
-  }
-
-  public void setParameterStringValue(String parameterName, String value) {
-    ssmClient.putParameter(
-        PutParameterRequest.builder()
-            .name(parameterName)
-            .value(value)
-            .type(SSM_STRING_PARAMETER_TYPE)
-            .overwrite(true)
-            .build());
   }
 }

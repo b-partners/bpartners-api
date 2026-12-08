@@ -1,7 +1,6 @@
 package app.bpartners.api.service.wms;
 
 import app.bpartners.api.endpoint.rest.model.ZoomLevel;
-import java.util.stream.IntStream;
 import lombok.Getter;
 
 /**
@@ -107,13 +106,5 @@ public enum ArcgisZoom {
       default ->
           throw new IllegalArgumentException("Zoom Level = " + zoomLevel + " not supported.");
     };
-  }
-
-  public static ArcgisZoom[] zoomLevels() {
-    return IntStream.rangeClosed(0, 23)
-        .boxed()
-        .map(ArcgisZoom::from)
-        .sorted()
-        .toArray(ArcgisZoom[]::new);
   }
 }

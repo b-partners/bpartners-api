@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -546,6 +545,138 @@ class SubscriptionPaymentInvoiceRequestedServiceTest {
   }
 
   @Test
+  void monthly_renewal_is_attached_to_an_earlier_invoice_running_past_the_commitment_end() {
+    givenDefaultUsersAndCustomer();
+    when(userSubscriptionCommitmentRepository.findAllByUserId("subscriber_id"))
+        .thenReturn(
+            List.of(
+                UserSubscriptionCommitment.builder()
+                    .commitmentStartDatetime(Instant.parse("2026-09-27T22:00:00Z"))
+                    .commitmentEndDatetime(Instant.parse("2027-08-31T22:00:00Z"))
+                    .build()));
+    givenInvoicedPeriods(
+        invoicedPeriod("october_invoice_id", LocalDate.of(2026, 10, 1), LocalDate.of(2027, 9, 30)));
+    var renewal =
+        monthlyCommitmentPayment()
+            .periodStartDatetime(Instant.parse("2026-11-30T22:00:00Z"))
+            .periodEndDatetime(Instant.parse("2026-12-30T21:59:59Z"))
+            .paymentDatetime(Instant.parse("2026-11-30T23:01:16Z"))
+            .build();
+    givenPayment(renewal);
+
+    subject.accept(someEvent());
+
+    verify(invoiceService, never()).crupdateSubscriptionInvoice(any());
+    verify(eventProducer, never()).accept(anyList());
+    verify(subscriptionPaymentService)
+        .invoicedBy(
+            renewal,
+            "october_invoice_id",
+            parisStartOfDay(LocalDate.of(2026, 10, 1)),
+            parisStartOfDay(LocalDate.of(2027, 9, 30)));
+  }
+
+  @Test
+  void a_stripe_event_billing_a_period_after_its_payment_is_attached_to_the_covering_invoice() {
+    givenDefaultUsersAndCustomer();
+    givenEarlierInvoicedPayment("october_invoice_id", BillingInterval.MONTHLY);
+    givenInvoicedPeriods(
+        invoicedPeriod("october_invoice_id", LocalDate.of(2026, 10, 1), LocalDate.of(2027, 8, 31)));
+    var januaryPayment =
+        monthlyCommitmentPayment()
+            .periodStartDatetime(Instant.parse("2026-12-31T23:00:00Z"))
+            .periodEndDatetime(Instant.parse("2027-01-31T23:00:00Z"))
+            .paymentDatetime(Instant.parse("2026-12-30T10:00:00Z"))
+            .build();
+    givenPayment(januaryPayment);
+
+    subject.accept(someEvent());
+
+    verify(invoiceService, never()).crupdateSubscriptionInvoice(any());
+    verify(eventProducer, never()).accept(anyList());
+    verify(subscriptionPaymentService)
+        .invoicedBy(
+            januaryPayment,
+            "october_invoice_id",
+            parisStartOfDay(LocalDate.of(2026, 10, 1)),
+            parisStartOfDay(LocalDate.of(2027, 8, 31)));
+  }
+
+  @Test
+  void a_yearly_stripe_event_is_attached_to_an_invoice_already_covering_its_year() {
+    givenDefaultUsersAndCustomer();
+    givenEarlierInvoicedPayment("yearly_invoice_id", BillingInterval.YEARLY);
+    givenInvoicedPeriods(
+        invoicedPeriod("yearly_invoice_id", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
+    var yearlyPayment = someYearlyPayment().build();
+    givenPayment(yearlyPayment);
+
+    subject.accept(someEvent());
+
+    verify(invoiceService, never()).crupdateSubscriptionInvoice(any());
+    verify(eventProducer, never()).accept(anyList());
+    verify(subscriptionPaymentService)
+        .invoicedBy(
+            yearlyPayment,
+            "yearly_invoice_id",
+            parisStartOfDay(LocalDate.of(2026, 1, 1)),
+            parisStartOfDay(LocalDate.of(2026, 12, 31)));
+  }
+
+  @Test
+  void a_period_covered_by_an_invoice_of_another_billing_interval_is_still_invoiced() {
+    givenDefaultUsersAndCustomer();
+    givenEarlierInvoicedPayment("monthly_invoice_id", BillingInterval.MONTHLY);
+    givenInvoicedPeriods(
+        invoicedPeriod("monthly_invoice_id", LocalDate.of(2025, 12, 1), LocalDate.of(2027, 1, 31)));
+    givenPayment(someYearlyPayment().build());
+
+    subject.accept(someEvent());
+
+    verify(invoiceService).crupdateSubscriptionInvoice(any());
+  }
+
+  @Test
+  void a_period_covered_only_by_a_refunded_invoice_is_invoiced_again() {
+    givenDefaultUsersAndCustomer();
+    givenEarlierInvoicedPayment("yearly_invoice_id", BillingInterval.YEARLY);
+    givenInvoicedPeriods(
+        invoicedPeriod("yearly_invoice_id", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
+    when(subscriptionPaymentRepository.findRefundedInvoiceIdsByUserId("subscriber_id"))
+        .thenReturn(List.of("yearly_invoice_id"));
+    givenPayment(someYearlyPayment().build());
+
+    subject.accept(someEvent());
+
+    verify(invoiceService).crupdateSubscriptionInvoice(any());
+  }
+
+  @Test
+  void a_yearly_period_only_partly_covered_is_invoiced() {
+    givenDefaultUsersAndCustomer();
+    givenEarlierInvoicedPayment("yearly_invoice_id", BillingInterval.YEARLY);
+    givenInvoicedPeriods(
+        invoicedPeriod("yearly_invoice_id", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30)));
+    givenPayment(someYearlyPayment().build());
+
+    subject.accept(someEvent());
+
+    verify(invoiceService).crupdateSubscriptionInvoice(any());
+  }
+
+  private void givenEarlierInvoicedPayment(String invoiceId, BillingInterval billingInterval) {
+    when(subscriptionPaymentRepository.findByUserIdAndInvoiceIdIsNotNull("subscriber_id"))
+        .thenReturn(
+            List.of(
+                SubscriptionPayment.builder()
+                    .id("earlier_payment_id")
+                    .userId("subscriber_id")
+                    .billingInterval(billingInterval)
+                    .invoiceId(invoiceId)
+                    .build()));
+  }
+
+  @Test
   void monthly_commitment_ignores_a_refunded_already_invoiced_period() {
     givenDefaultUsersAndCustomer();
     when(userSubscriptionCommitmentRepository.findAllByUserId("subscriber_id"))
@@ -691,121 +822,6 @@ class SubscriptionPaymentInvoiceRequestedServiceTest {
   }
 
   @Test
-  void remaining_period_triggered_after_a_prorated_september_bills_october_to_august() {
-    givenDefaultUsersAndCustomer();
-    when(userSubscriptionCommitmentRepository.findAllByUserId("subscriber_id"))
-        .thenReturn(
-            List.of(
-                UserSubscriptionCommitment.builder()
-                    .commitmentStartDatetime(Instant.parse("2026-09-15T09:30:00Z"))
-                    .commitmentEndDatetime(Instant.parse("2027-09-15T09:30:00Z"))
-                    .build()));
-    givenInvoicedPeriods(
-        invoicedPeriod(
-            "september_invoice_id", LocalDate.of(2026, 9, 15), LocalDate.of(2026, 9, 30)));
-    var septemberPayment =
-        monthlyCommitmentPayment()
-            .id("september_payment_id")
-            .invoiceId("september_invoice_id")
-            .periodStartDatetime(Instant.parse("2026-09-15T09:30:00Z"))
-            .periodEndDatetime(Instant.parse("2026-10-14T09:30:00Z"))
-            .paymentDatetime(Instant.parse("2026-09-15T09:30:00Z"))
-            .build();
-
-    var issued = subject.invoiceRemainingCommitmentPeriod(septemberPayment);
-
-    var invoice = capturedInvoice();
-    assertEquals(invoice.getId(), issued.orElseThrow().getId());
-    var products = invoice.getProducts();
-    assertEquals(11, products.size());
-    assertEquals(
-        "Abonnement Essentiel du 01/10/2026 au 31/10/2026", products.getFirst().getDescription());
-    assertEquals(
-        "Abonnement Essentiel du 01/08/2027 au 31/08/2027", products.getLast().getDescription());
-    assertEquals(parseFraction(4900), products.getFirst().getUnitPrice());
-    assertEquals(parseFraction(4900), products.getLast().getUnitPrice());
-    assertEquals(
-        "Facture d'abonnement pour la période du 01/10/2026 au 31/08/2027", invoice.getTitle());
-    assertEquals(539.0, invoice.getTotalPriceWithoutVat().getCentsAsDecimal());
-    assertEquals(646.8, invoice.getTotalPriceWithVat().getCentsAsDecimal(), 0.001);
-    assertEquals(CONFIRMED, invoice.getStatus());
-    assertEquals(PaymentTypeEnum.IN_INSTALMENT, invoice.getPaymentType());
-    assertEquals(LocalDate.of(2026, 10, 1), invoice.getToPayAt());
-    verify(subscriptionPaymentService, never()).invoicedBy(any(), anyString(), any(), any());
-    var captor = ArgumentCaptor.forClass(SubscriptionInvoicePeriod.class);
-    verify(subscriptionInvoicePeriodRepository).save(captor.capture());
-    assertEquals(
-        parisStartOfDay(LocalDate.of(2026, 10, 1)), captor.getValue().getPeriodStartDatetime());
-    assertEquals(
-        parisStartOfDay(LocalDate.of(2027, 8, 31)), captor.getValue().getPeriodEndDatetime());
-    assertEquals("september_payment_id", capturedCreatedEvent().getSubscriptionPaymentId());
-  }
-
-  @Test
-  void remaining_period_after_a_prorated_last_day_of_september_also_stops_on_august() {
-    givenDefaultUsersAndCustomer();
-    when(userSubscriptionCommitmentRepository.findAllByUserId("subscriber_id"))
-        .thenReturn(
-            List.of(
-                UserSubscriptionCommitment.builder()
-                    .commitmentStartDatetime(Instant.parse("2026-09-30T08:00:00Z"))
-                    .commitmentEndDatetime(Instant.parse("2027-09-30T08:00:00Z"))
-                    .build()));
-    givenInvoicedPeriods(
-        invoicedPeriod(
-            "september_invoice_id", LocalDate.of(2026, 9, 30), LocalDate.of(2026, 9, 30)));
-    var septemberPayment =
-        monthlyCommitmentPayment()
-            .id("september_payment_id")
-            .invoiceId("september_invoice_id")
-            .periodStartDatetime(Instant.parse("2026-09-30T08:00:00Z"))
-            .periodEndDatetime(Instant.parse("2026-10-29T08:00:00Z"))
-            .paymentDatetime(Instant.parse("2026-09-30T08:00:00Z"))
-            .build();
-
-    var issued = subject.invoiceRemainingCommitmentPeriod(septemberPayment);
-
-    var invoice = capturedInvoice();
-    assertEquals(invoice.getId(), issued.orElseThrow().getId());
-    var products = invoice.getProducts();
-    assertEquals(11, products.size());
-    assertEquals(
-        "Abonnement Essentiel du 01/10/2026 au 31/10/2026", products.getFirst().getDescription());
-    assertEquals(
-        "Abonnement Essentiel du 01/08/2027 au 31/08/2027", products.getLast().getDescription());
-    assertEquals(539.0, invoice.getTotalPriceWithoutVat().getCentsAsDecimal());
-    assertEquals(
-        "Facture d'abonnement pour la période du 01/10/2026 au 31/08/2027", invoice.getTitle());
-  }
-
-  @Test
-  void remaining_period_invoices_nothing_from_a_payment_billing_a_period_after_its_payment() {
-    givenDefaultUsersAndCustomer();
-    when(userSubscriptionCommitmentRepository.findAllByUserId("subscriber_id"))
-        .thenReturn(
-            List.of(
-                UserSubscriptionCommitment.builder()
-                    .commitmentStartDatetime(Instant.parse("2026-09-01T09:30:00Z"))
-                    .commitmentEndDatetime(Instant.parse("2027-09-01T09:30:00Z"))
-                    .build()));
-    var corruptedPayment =
-        monthlyCommitmentPayment()
-            .id("corrupted_payment_id")
-            .invoiceId("some_invoice_id")
-            .periodStartDatetime(Instant.parse("2027-09-29T09:30:00Z"))
-            .periodEndDatetime(Instant.parse("2027-10-28T09:30:00Z"))
-            .paymentDatetime(Instant.parse("2026-09-15T09:30:00Z"))
-            .build();
-
-    var issued = subject.invoiceRemainingCommitmentPeriod(corruptedPayment);
-
-    assertTrue(issued.isEmpty());
-    verify(invoiceService, never()).crupdateSubscriptionInvoice(any());
-    verify(subscriptionInvoicePeriodRepository, never()).save(any());
-    verify(eventProducer, never()).accept(any());
-  }
-
-  @Test
   void a_payment_billing_a_period_after_its_payment_falls_back_on_a_cash_invoice() {
     givenDefaultUsersAndCustomer();
     when(userSubscriptionCommitmentRepository.findAllByUserId("subscriber_id"))
@@ -829,70 +845,6 @@ class SubscriptionPaymentInvoiceRequestedServiceTest {
     assertEquals(PaymentTypeEnum.CASH, invoice.getPaymentType());
     assertEquals(PAID, invoice.getStatus());
     assertEquals("Facture d'abonnement du 15/09/2026", invoice.getTitle());
-  }
-
-  @Test
-  void backfills_the_remaining_commitment_period_from_an_already_invoiced_payment() {
-    givenDefaultUsersAndCustomer();
-    when(userSubscriptionCommitmentRepository.findAllByUserId("subscriber_id"))
-        .thenReturn(
-            List.of(
-                UserSubscriptionCommitment.builder()
-                    .commitmentStartDatetime(Instant.parse("2026-09-01T09:30:00Z"))
-                    .commitmentEndDatetime(Instant.parse("2027-09-01T09:30:00Z"))
-                    .build()));
-    givenInvoicedPeriods(
-        invoicedPeriod(
-            "september_invoice_id", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30)));
-    var septemberPayment =
-        monthlyCommitmentPayment()
-            .id("september_payment_id")
-            .invoiceId("september_invoice_id")
-            .periodStartDatetime(Instant.parse("2026-09-01T09:30:00Z"))
-            .periodEndDatetime(Instant.parse("2026-09-30T09:30:00Z"))
-            .paymentDatetime(Instant.parse("2026-09-01T09:30:00Z"))
-            .build();
-
-    var backfilled = subject.invoiceRemainingCommitmentPeriod(septemberPayment);
-
-    var invoice = capturedInvoice();
-    assertEquals(invoice.getId(), backfilled.orElseThrow().getId());
-    assertEquals(11, invoice.getProducts().size());
-    assertEquals(
-        "Abonnement Essentiel du 01/10/2026 au 31/10/2026",
-        invoice.getProducts().getFirst().getDescription());
-    assertEquals(
-        "Abonnement Essentiel du 01/08/2027 au 31/08/2027",
-        invoice.getProducts().getLast().getDescription());
-    assertEquals(
-        "Facture d'abonnement pour la période du 01/10/2026 au 31/08/2027", invoice.getTitle());
-    assertEquals(LocalDate.of(2026, 10, 1), invoice.getToPayAt());
-    verify(subscriptionPaymentService, never()).invoicedBy(any(), anyString(), any(), any());
-    var captor = ArgumentCaptor.forClass(SubscriptionInvoicePeriod.class);
-    verify(subscriptionInvoicePeriodRepository).save(captor.capture());
-    assertEquals(
-        parisStartOfDay(LocalDate.of(2026, 10, 1)), captor.getValue().getPeriodStartDatetime());
-    assertEquals(
-        parisStartOfDay(LocalDate.of(2027, 8, 31)), captor.getValue().getPeriodEndDatetime());
-    assertEquals("september_payment_id", capturedCreatedEvent().getSubscriptionPaymentId());
-    assertEquals(invoice.getId(), capturedCreatedEvent().getInvoiceId());
-  }
-
-  @Test
-  void backfills_nothing_when_the_commitment_is_already_invoiced_until_its_end() {
-    givenACommitmentAlreadyInvoicedUntilItsEnd();
-    var coveredPayment =
-        monthlyCommitmentPayment()
-            .id("covered_payment_id")
-            .invoiceId("schedule_invoice_id")
-            .build();
-
-    var backfilled = subject.invoiceRemainingCommitmentPeriod(coveredPayment);
-
-    assertTrue(backfilled.isEmpty());
-    verify(invoiceService, never()).crupdateSubscriptionInvoice(any());
-    verify(subscriptionInvoicePeriodRepository, never()).save(any());
-    verify(eventProducer, never()).accept(anyList());
   }
 
   private void givenInvoicedPeriods(SubscriptionInvoicePeriod... invoicedPeriods) {

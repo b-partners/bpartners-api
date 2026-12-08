@@ -6,7 +6,6 @@ import static app.bpartners.api.model.BoundedPageSize.MAX_SIZE;
 import static app.bpartners.api.model.PageFromOne.MIN_PAGE;
 import static app.bpartners.api.model.mapper.InvoiceMapper.*;
 import static app.bpartners.api.model.subscription.SubscriptionBillingType.COMMITMENT;
-import static app.bpartners.api.model.subscription.SubscriptionProduct.DEFAULT_FREE_USAGE_THRESHOLD;
 import static java.time.Instant.now;
 import static java.util.UUID.randomUUID;
 
@@ -16,10 +15,11 @@ import app.bpartners.api.model.*;
 import app.bpartners.api.model.Invoice;
 import app.bpartners.api.model.InvoiceDiscount;
 import app.bpartners.api.model.User;
-import app.bpartners.api.model.activity.UserActivityType;
 import app.bpartners.api.model.subscription.SubscriptionProduct;
 import app.bpartners.api.model.subscription.UserSubscription;
 import app.bpartners.api.payment.StripeConf;
+import app.bpartners.api.repository.jpa.SubscriptionInvoicePeriodRepository;
+import app.bpartners.api.repository.jpa.SubscriptionPaymentRepository;
 import app.bpartners.api.repository.jpa.SubscriptionProductRepository;
 import app.bpartners.api.repository.jpa.UserSubscriptionEligibleJpaRepository;
 import app.bpartners.api.service.customer.SubscriptionCustomerResolver;
@@ -34,6 +34,7 @@ import app.bpartners.api.service.utils.TemporalUtils;
 import com.stripe.exception.StripeException;
 import java.math.BigInteger;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
@@ -41,7 +42,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
@@ -66,12 +67,21 @@ public class MonthlySubscriptionInvoiceRequestedService
   private final StripeInvoiceService stripeInvoiceService;
   private final SubscriptionInvoiceTitleComputer subscriptionInvoiceTitleComputer;
   private final SubscriptionProductRepository subscriptionProductRepository;
+  private final SubscriptionInvoicePeriodRepository subscriptionInvoicePeriodRepository;
+  private final SubscriptionPaymentRepository subscriptionPaymentRepository;
 
   @Override
   public void accept(MonthlySubscriptionInvoiceRequested event) {
     var userToCredit = event.getUserToCredit();
     var userToDebit = event.getUserToAttemptDebit();
     if (!isSubscribed(userToDebit)) {
+      return;
+    }
+    if (isBilledMonthAlreadyCoveredByInvoicedPeriod(userToDebit)) {
+      log.info(
+          "Billed month of user(id={}) is already covered by a subscription invoice, skip"
+              + " computing invoice",
+          userToDebit.getId());
       return;
     }
 
@@ -128,6 +138,28 @@ public class MonthlySubscriptionInvoiceRequestedService
     }
   }
 
+  private boolean isBilledMonthAlreadyCoveredByInvoicedPeriod(User userToDebit) {
+    var billedMonth = YearMonth.from(temporalUtils.startOfLastMonth());
+    var billedMonthStart = billedMonth.atDay(1);
+    var billedMonthEnd = billedMonth.atEndOfMonth();
+    var userIdentifier = userToDebit.getId();
+    var refundedInvoiceIds =
+        Set.copyOf(subscriptionPaymentRepository.findRefundedInvoiceIdsByUserId(userIdentifier));
+    return subscriptionInvoicePeriodRepository.findByUserId(userIdentifier).stream()
+        .filter(period -> !refundedInvoiceIds.contains(period.getInvoiceId()))
+        .filter(
+            period ->
+                period.getPeriodStartDatetime() != null && period.getPeriodEndDatetime() != null)
+        .anyMatch(
+            period ->
+                !parisDateOf(period.getPeriodStartDatetime()).isAfter(billedMonthEnd)
+                    && !parisDateOf(period.getPeriodEndDatetime()).isBefore(billedMonthStart));
+  }
+
+  private static LocalDate parisDateOf(Instant instant) {
+    return instant.atZone(ZoneId.of("Europe/Paris")).toLocalDate();
+  }
+
   private boolean isSubscribed(User user) {
     var userSubscriptionId = user.getUserSubscriptionId();
     if (userSubscriptionId == null) {
@@ -172,19 +204,13 @@ public class MonthlySubscriptionInvoiceRequestedService
       User userToCredit, User userToDebit, UserSubscription userSubscription)
       throws StripeException {
     var customerToDebit = subscriptionCustomerResolver.apply(userToCredit, userToDebit);
-    var variableAnalysisConsumptionUsage = getVariableAnalysisConsumptionUsage(userToDebit);
-
     var invoiceId = randomUUID().toString();
     var billedMonth = YearMonth.from(temporalUtils.startOfLastMonth());
     var monthPeriod = subscriptionInvoiceTitleComputer.monthPeriodOf(billedMonth);
     var invoiceTitle = subscriptionInvoiceTitleComputer.apply(billedMonth);
     var defaultProductDescription = "Abonnement Essentiel " + monthPeriod;
     var invoiceProducts =
-        computeSubscriptionProducts(
-            invoiceId,
-            defaultProductDescription,
-            userSubscription,
-            variableAnalysisConsumptionUsage);
+        computeSubscriptionProducts(invoiceId, defaultProductDescription, userSubscription);
     var discountZero = new Fraction(BigInteger.ZERO);
     var sendingDate = temporalUtils.endOfLastMonth();
     LocalDateTime fixedDateTime = LocalDateTime.of(sendingDate, LocalTime.now());
@@ -217,19 +243,6 @@ public class MonthlySubscriptionInvoiceRequestedService
         .build();
   }
 
-  private long getVariableAnalysisConsumptionUsage(User userToDebit) {
-    var consumptionUsageSummaries =
-        subscriptionService.computeMonthlySubscriptionVariableConsumption(userToDebit);
-    var variableConsumptionUsage = new AtomicLong(0);
-    consumptionUsageSummaries.forEach(
-        consumptionUsageSummary -> {
-          if (consumptionUsageSummary.activityType().equals(UserActivityType.ROOF_DETECTION_2D)) {
-            variableConsumptionUsage.set(consumptionUsageSummary.quantity());
-          }
-        });
-    return variableConsumptionUsage.get();
-  }
-
   private long vatPercentOf(SubscriptionProduct subscriptionProduct) {
     return subscriptionProduct == null || subscriptionProduct.getVatPercent() == null
         ? VAT_PERCENT
@@ -259,23 +272,8 @@ public class MonthlySubscriptionInvoiceRequestedService
         .findFirst();
   }
 
-  private long freeUsageThresholdOf(Optional<SubscriptionProduct> commitmentPlan) {
-    return commitmentPlan
-        .map(SubscriptionProduct::freeUsageThresholdOrDefault)
-        .orElse(DEFAULT_FREE_USAGE_THRESHOLD);
-  }
-
-  private long overageUnitPriceOf(Optional<SubscriptionProduct> commitmentPlan) {
-    return commitmentPlan
-        .map(SubscriptionProduct::overageUnitPriceInCentsOrDefault)
-        .orElse(SubscriptionProduct.DEFAULT_OVERAGE_UNIT_PRICE_IN_CENTS);
-  }
-
   private @NotNull ArrayList<InvoiceProduct> computeSubscriptionProducts(
-      String invoiceId,
-      String invoiceTitle,
-      UserSubscription userSubscription,
-      Long variableAnalysisConsumptionUsage)
+      String invoiceId, String invoiceTitle, UserSubscription userSubscription)
       throws StripeException {
     var invoiceProducts = new ArrayList<InvoiceProduct>();
     var latestSubscription = userSubscription.getLatestSubscription();
@@ -301,22 +299,6 @@ public class MonthlySubscriptionInvoiceRequestedService
             .vatPercent(new Fraction(BigInteger.valueOf(vatPercentOf(subscriptionProduct))))
             .status(ProductStatus.ENABLED)
             .build());
-
-    var analysisPayableUsage =
-        variableAnalysisConsumptionUsage - freeUsageThresholdOf(commitmentPlan);
-    if (analysisPayableUsage > 0L) {
-      invoiceProducts.add(
-          InvoiceProduct.builder()
-              .id(randomUUID().toString())
-              .idInvoice(invoiceId)
-              .createdAt(now())
-              .description("Analyse de toîtures supplémentaire")
-              .quantity((int) analysisPayableUsage)
-              .unitPrice(new Fraction(BigInteger.valueOf(overageUnitPriceOf(commitmentPlan))))
-              .vatPercent(new Fraction(BigInteger.valueOf(vatPercentOf(subscriptionProduct))))
-              .status(ProductStatus.ENABLED)
-              .build());
-    }
     return invoiceProducts;
   }
 }

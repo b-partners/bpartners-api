@@ -335,25 +335,6 @@ public class AnnotationSummaryFactory {
     return summaries;
   }
 
-  public static String formatMeasure(String rawMeasure) {
-    try {
-      return String.format("%.2f", Double.parseDouble(strip(rawMeasure).replace("m", "")));
-    } catch (Exception e) {
-      log.error("Error while formatting measure {}", rawMeasure, e);
-      return rawMeasure;
-    }
-  }
-
-  public static String formatArea(String rawArea) {
-    try {
-      return String.format(
-          "%.2f", Double.parseDouble(strip(rawArea).replace("m²", "").replace("m", "")));
-    } catch (Exception e) {
-      log.error("Error while formatting area {}", rawArea, e);
-      return rawArea;
-    }
-  }
-
   public static String formatPitch(String rawPitch) {
     try {
       var pitch = Double.parseDouble(strip(rawPitch).replace("°", ""));

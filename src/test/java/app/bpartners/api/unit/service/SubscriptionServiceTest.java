@@ -19,7 +19,6 @@ import app.bpartners.api.model.BoundedPageSize;
 import app.bpartners.api.model.PageFromOne;
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.activity.UserActivity;
-import app.bpartners.api.model.activity.UserActivitySummary;
 import app.bpartners.api.model.exception.BadRequestException;
 import app.bpartners.api.model.exception.NotFoundException;
 import app.bpartners.api.model.subscription.*;
@@ -1624,60 +1623,6 @@ class SubscriptionServiceTest {
     var userSubscriptionEligible = userSubscriptionEligibleCaptor.getValue();
     assertNotNull(userSubscriptionEligible.getId());
     assertEquals(userMock.getId(), userSubscriptionEligible.getUserId());
-  }
-
-  @SneakyThrows
-  @Test
-  void compute_monthly_subscription_variable_consumption_is_never_reported_to_stripe() {
-    var userId = randomUUID().toString();
-    var expectedUsage = 22L; // above the former free roof analysis threshold
-    var expected = List.of(new UserActivitySummary(ROOF_DETECTION_2D, expectedUsage));
-    var userMock = mock(User.class);
-    var usageRecordMockedStatic = mockStatic(UsageRecord.class);
-    when(userMock.getId()).thenReturn(userId);
-    when(detectionTrackingJpaRepositoryMock.findAllByIdUserAndCreationDatetimeBetween(
-            userId, temporalUtils.startOfLastMonthInstant(), temporalUtils.endOfLastMonthInstant()))
-        .thenReturn(someDetectionTrackingLogs(userId, (int) expectedUsage));
-
-    var actual = subject.computeMonthlySubscriptionVariableConsumption(userMock);
-
-    assertEquals(expected, actual);
-    usageRecordMockedStatic.verify(
-        () ->
-            UsageRecord.createOnSubscriptionItem(
-                any(String.class), any(UsageRecordCreateOnSubscriptionItemParams.class)),
-        times(0));
-    verify(stripeClientMock, never()).subscriptions();
-    verify(stripeClientMock, never()).subscriptionItems();
-
-    usageRecordMockedStatic.close();
-  }
-
-  @SneakyThrows
-  @Test
-  void do_not_compute_monthly_subscription_variable_consumption_when_empty_logs() {
-    var userId = randomUUID().toString();
-    var expectedUsage = 0L;
-    var expected = List.of();
-
-    var userMock = mock(User.class);
-    var usageRecordMockedStatic = mockStatic(UsageRecord.class);
-
-    when(userMock.getId()).thenReturn(userId);
-    when(detectionTrackingJpaRepositoryMock.findAllByIdUserAndCreationDatetimeBetween(
-            userId, temporalUtils.startOfLastMonthInstant(), temporalUtils.endOfLastMonthInstant()))
-        .thenReturn(someDetectionTrackingLogs(userId, (int) expectedUsage));
-
-    var actual = subject.computeMonthlySubscriptionVariableConsumption(userMock);
-
-    assertEquals(expected, actual);
-    usageRecordMockedStatic.verify(
-        () ->
-            UsageRecord.createOnSubscriptionItem(
-                any(String.class), any(UsageRecordCreateOnSubscriptionItemParams.class)),
-        times(0));
-
-    usageRecordMockedStatic.close();
   }
 
   private @NotNull List<HDetectionTracking> someDetectionTrackingLogs(

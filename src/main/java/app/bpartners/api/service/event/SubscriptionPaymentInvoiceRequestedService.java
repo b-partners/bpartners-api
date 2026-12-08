@@ -398,8 +398,7 @@ public class SubscriptionPaymentInvoiceRequestedService
             subscriptionPaymentRepository.findByUserIdAndInvoiceIdIsNotNull(userIdentifier).stream()
                 .filter(other -> !other.getId().equals(subscriptionPayment.getId()))
                 .filter(
-                    other ->
-                        other.getBillingInterval() == subscriptionPayment.getBillingInterval())
+                    other -> other.getBillingInterval() == subscriptionPayment.getBillingInterval())
                 .map(SubscriptionPayment::getInvoiceId)
                 .toList());
     return subscriptionInvoicePeriodRepository.findByUserId(userIdentifier).stream()

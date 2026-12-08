@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 
 import app.bpartners.api.endpoint.event.EventProducer;
 import app.bpartners.api.endpoint.event.model.SubscriptionCalendarAlignmentTriggered;
-import app.bpartners.api.endpoint.event.model.SubscriptionRemainingPeriodInvoiceTriggered;
 import app.bpartners.api.endpoint.rest.controller.SubscriptionController;
 import app.bpartners.api.endpoint.rest.mapper.SubscriptionPlanRestMapper;
 import app.bpartners.api.endpoint.rest.mapper.UserActivityRestMapper;
@@ -49,14 +48,6 @@ class SubscriptionControllerTest {
           new app.bpartners.api.endpoint.rest.validator.UpdateSubscriptionUpgradeRestValidator(),
           upgradeServiceMock,
           new app.bpartners.api.endpoint.rest.mapper.SubscriptionUpgradeRestMapper());
-
-  @Test
-  void triggers_the_subscription_remaining_period_invoice_event() {
-    var returned = subject.triggerSubscriptionRemainingPeriodInvoice();
-
-    assertEquals("Subscription remaining period invoice triggered successfully", returned);
-    verify(eventProducerMock).accept(List.of(new SubscriptionRemainingPeriodInvoiceTriggered()));
-  }
 
   @Test
   void triggers_the_subscription_calendar_alignment_event() {

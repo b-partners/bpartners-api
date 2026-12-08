@@ -209,26 +209,6 @@ public class SubscriptionPaymentInvoiceRequestedService
   public record BillingPreview(
       LocalDate coversFrom, LocalDate coversTo, int lineCount, boolean alreadyCovered) {}
 
-  public Optional<Invoice> invoiceRemainingCommitmentPeriod(SubscriptionPayment referencePayment) {
-    var monthlyBilling = monthlyBillingOf(referencePayment);
-    if (monthlyBilling.alreadyInvoiced() || monthlyBilling.instalments().isEmpty()) {
-      log.info(
-          "User(id={}) has no commitment period left to invoice after SubscriptionPayment(id={}),"
-              + " skipping",
-          referencePayment.getUserId(),
-          referencePayment.getId());
-      return Optional.empty();
-    }
-    var billedMonths = monthlyBilling.instalments();
-    var invoicedPeriod = invoicedPeriodOf(referencePayment, billedMonths);
-    var createdInvoice =
-        issueSubscriptionInvoice(referencePayment, billedMonths, invoicedPeriod, now());
-
-    notifySubscriber(createdInvoice, referencePayment);
-
-    return Optional.of(createdInvoice);
-  }
-
   private Invoice issueSubscriptionInvoice(
       SubscriptionPayment subscriptionPayment,
       List<MonthSegment> billedMonths,

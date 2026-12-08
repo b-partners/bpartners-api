@@ -297,8 +297,6 @@ public class SecurityConf {
                     .hasAnyRole(ADMIN_ROLE.getRole())
                     .requestMatchers(POST, "/transitionalSubscriptionCreditGrantTrigger")
                     .hasAnyRole(ADMIN_ROLE.getRole())
-                    .requestMatchers(POST, "/subscriptionRemainingPeriodInvoiceTrigger")
-                    .hasAnyRole(ADMIN_ROLE.getRole())
                     .requestMatchers(POST, "/immediateSubscriptionCancellationTrigger")
                     .hasAnyRole(ADMIN_ROLE.getRole())
                     .requestMatchers(POST, "/subscriptionTerminationTrigger")

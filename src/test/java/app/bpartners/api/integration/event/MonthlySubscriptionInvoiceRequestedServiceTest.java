@@ -1,6 +1,5 @@
 package app.bpartners.api.integration.event;
 
-import static app.bpartners.api.model.activity.UserActivityType.ROOF_DETECTION_2D;
 import static app.bpartners.api.model.subscription.Subscription.SubscriptionStatus.ACTIVE;
 import static app.bpartners.api.service.utils.FractionUtils.parseFraction;
 import static java.time.Instant.now;
@@ -18,7 +17,6 @@ import app.bpartners.api.model.Customer;
 import app.bpartners.api.model.Invoice;
 import app.bpartners.api.model.InvoiceDiscount;
 import app.bpartners.api.model.User;
-import app.bpartners.api.model.activity.UserActivitySummary;
 import app.bpartners.api.model.subscription.*;
 import app.bpartners.api.model.subscription.UserSubscription;
 import app.bpartners.api.payment.StripeConf;
@@ -196,7 +194,7 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
   }
 
   @Test
-  void test_invoice_product_for_extra_analysis() throws StripeException {
+  void invoices_a_single_subscription_line() throws StripeException {
     var userPage = 1;
     var userToCredit = User.builder().build();
     var userToCreditId = "userToCreditId";
@@ -245,16 +243,6 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
             any(), any(), any(), any(), any(), any(), any(), anyList(), any(), any(), anyInt(),
             anyInt()))
         .thenReturn(List.of(customerToDebit));
-    var variableConsumptionUsage = 24L;
-    var consumptionUsageSummary =
-        new UserActivitySummary(ROOF_DETECTION_2D, variableConsumptionUsage);
-    when(subscriptionServiceMock.computeMonthlySubscriptionVariableConsumption(any()))
-        .thenReturn(
-            List.of(
-                consumptionUsageSummary,
-                consumptionUsageSummary,
-                consumptionUsageSummary,
-                consumptionUsageSummary));
     var invoice = Invoice.builder().customer(customerToDebit).build();
     when(invoiceServiceMock.crupdateSubscriptionInvoice(any())).thenReturn(invoice);
     when(subscriptionEligibleJpaRepositoryMock.findByUserId(userToDebitId))
@@ -271,10 +259,7 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
     var invoiceCaptor = ArgumentCaptor.forClass(Invoice.class);
     verify(invoiceServiceMock).crupdateSubscriptionInvoice(invoiceCaptor.capture());
     var invoiceCaptorValue = invoiceCaptor.getValue();
-    assertEquals(2, invoiceCaptorValue.getProducts().size());
-    assertEquals(
-        "Analyse de toîtures supplémentaire",
-        invoiceCaptorValue.getProducts().get(1).getDescription());
+    assertEquals(1, invoiceCaptorValue.getProducts().size());
   }
 
   @Test
@@ -330,8 +315,6 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
             any(), any(), any(), any(), any(), any(), any(), anyList(), any(), any(), anyInt(),
             anyInt()))
         .thenReturn(List.of(Customer.builder().name("dummy").build()));
-    when(subscriptionServiceMock.computeMonthlySubscriptionVariableConsumption(any()))
-        .thenReturn(List.of(new UserActivitySummary(ROOF_DETECTION_2D, 8L)));
     when(invoiceServiceMock.crupdateSubscriptionInvoice(any()))
         .thenReturn(Invoice.builder().customer(Customer.builder().name("dummy").build()).build());
 
@@ -344,10 +327,8 @@ class MonthlySubscriptionInvoiceRequestedServiceTest {
     var invoiceCaptor = ArgumentCaptor.forClass(Invoice.class);
     verify(invoiceServiceMock).crupdateSubscriptionInvoice(invoiceCaptor.capture());
     var products = invoiceCaptor.getValue().getProducts();
-    assertEquals(2, products.size());
+    assertEquals(1, products.size());
     assertEquals(parseFraction(700), products.getFirst().getUnitPrice());
-    assertEquals(3, products.get(1).getQuantity());
-    assertEquals(parseFraction(300), products.get(1).getUnitPrice());
   }
 
   @Test

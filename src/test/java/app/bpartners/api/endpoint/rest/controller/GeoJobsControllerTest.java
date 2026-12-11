@@ -18,11 +18,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
 import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
 import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationObjectType;
 import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationType;
-import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
 import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.geojobs.GeoJobsBridge;
 import java.net.URI;
@@ -36,28 +34,6 @@ class GeoJobsControllerTest {
 
   GeoJobsBridge geoJobsBridge = mock();
   MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new GeoJobsController(geoJobsBridge)).build();
-
-  @Test
-  void post_detection_sync_binds_id_and_body_and_relays_response() throws Exception {
-    when(geoJobsBridge.processDetectionSynchronously(any(), any())).thenReturn(relayedJson());
-
-    mockMvc
-        .perform(
-            post("/geo-jobs/detections/det-1/sync")
-                .contentType(APPLICATION_JSON)
-                .content("{\"emailReceiver\":\"a@b.c\",\"zoneName\":\"zone\"}"))
-        .andExpect(status().isOk())
-        .andExpect(content().contentType(APPLICATION_JSON_VALUE))
-        .andExpect(content().string(RELAYED_JSON));
-
-    verify(geoJobsBridge)
-        .processDetectionSynchronously(
-            eq("det-1"),
-            argThat(
-                (GeoJobsCreateDetection detection) ->
-                    "a@b.c".equals(detection.getEmailReceiver())
-                        && "zone".equals(detection.getZoneName())));
-  }
 
   @Test
   void get_detection_binds_id() throws Exception {
@@ -107,48 +83,6 @@ class GeoJobsControllerTest {
         .andExpect(content().string(RELAYED_JSON));
 
     verify(geoJobsBridge).uploadDetectionPdf(eq("det-1"), aryEq(pdf), eq(APPLICATION_PDF));
-  }
-
-  @Test
-  void post_detection_roofer_email_binds_id_and_prospect() throws Exception {
-    when(geoJobsBridge.sendDetectionRooferEmail(any(), any())).thenReturn(relayedJson());
-
-    mockMvc
-        .perform(
-            post("/geo-jobs/detections/det-1/roofer/email")
-                .contentType(APPLICATION_JSON)
-                .content("{\"email\":\"a@b.c\",\"firstName\":\"Jo\"}"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(RELAYED_JSON));
-
-    verify(geoJobsBridge)
-        .sendDetectionRooferEmail(
-            eq("det-1"),
-            argThat(
-                (GeoJobsProspect prospect) ->
-                    "a@b.c".equals(prospect.getEmail()) && "Jo".equals(prospect.getFirstName())));
-  }
-
-  @Test
-  void post_three_d_sync_binds_id_and_request() throws Exception {
-    when(geoJobsBridge.processThreeDSynchronously(any(), any())).thenReturn(relayedJson());
-
-    mockMvc
-        .perform(
-            post("/geo-jobs/3d/3d-1/sync")
-                .contentType(APPLICATION_JSON)
-                .content(
-                    "{\"delimitationObjectType\":\"BUILDING_ROOF\","
-                        + "\"delimitationType\":\"USER_DEFINED_DELIMITATION\","
-                        + "\"delimitations\":[{\"type\":\"Feature\","
-                        + "\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[1,2],[3,4]]]},"
-                        + "\"properties\":{\"id\":\"f1\",\"zoom\":20}}]}"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(RELAYED_JSON));
-
-    verify(geoJobsBridge)
-        .processThreeDSynchronously(
-            eq("3d-1"), argThat(GeoJobsControllerTest::isTheSentThreeDRequest));
   }
 
   @Test

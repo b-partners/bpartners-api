@@ -2,10 +2,7 @@ package app.bpartners.api.endpoint.rest.controller;
 
 import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
 
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
 import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
-import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
-import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.geojobs.GeoJobsBridge;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
@@ -23,12 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 @AllArgsConstructor
 public class GeoJobsController {
   private final GeoJobsBridge geoJobsBridge;
-
-  @PostMapping("/geo-jobs/detections/{id}/sync")
-  public ResponseEntity<String> processGeoJobsDetectionSynchronously(
-      @PathVariable("id") String detectionId, @RequestBody GeoJobsCreateDetection detection) {
-    return geoJobsBridge.processDetectionSynchronously(detectionId, detection);
-  }
 
   @GetMapping("/geo-jobs/detections/{id}")
   public ResponseEntity<String> getGeoJobsDetection(@PathVariable("id") String detectionId) {
@@ -55,18 +46,6 @@ public class GeoJobsController {
       @RequestHeader(CONTENT_TYPE) MediaType pdfType,
       @RequestBody byte[] pdf) {
     return geoJobsBridge.uploadDetectionPdf(detectionId, pdf, pdfType);
-  }
-
-  @PostMapping("/geo-jobs/detections/{id}/roofer/email")
-  public ResponseEntity<String> sendGeoJobsDetectionRooferEmail(
-      @PathVariable("id") String detectionId, @RequestBody GeoJobsProspect prospect) {
-    return geoJobsBridge.sendDetectionRooferEmail(detectionId, prospect);
-  }
-
-  @PostMapping("/geo-jobs/3d/{id}/sync")
-  public ResponseEntity<String> processGeoJobsThreeDSynchronously(
-      @PathVariable("id") String threeDId, @RequestBody GeoJobsThreeDRequest threeDRequest) {
-    return geoJobsBridge.processThreeDSynchronously(threeDId, threeDRequest);
   }
 
   @GetMapping("/geo-jobs/3d/{id}")

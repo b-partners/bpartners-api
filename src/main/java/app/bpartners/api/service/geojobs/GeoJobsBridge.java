@@ -6,10 +6,7 @@ import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
 import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
-import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
-import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.bridge.DownstreamRelay;
 import app.bpartners.api.service.bridge.ForwardedQuery;
 import java.net.URI;
@@ -24,30 +21,27 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
+/** Relays the geo-jobs calls of the dashboard through the analysis API, which monitors them. */
 @Component
 public class GeoJobsBridge {
+  private static final String V1 = "v1";
   private static final String DETECTIONS = "detections";
   private static final String THREE_D = "3d";
   private static final Set<String> COVERAGE_PARAMS =
       Set.of("address", "longitude", "latitude", "types");
   private static final Set<String> GEOCODE_PARAMS = Set.of("address", "longitude", "latitude");
 
-  private final String geoJobsBaseUrl;
+  private final String analysisBaseUrl;
   private final GeoJobsUserApiKey userApiKey;
   private final DownstreamRelay downstreamRelay;
 
   public GeoJobsBridge(
-      @Value("${geo.jobs.base.url}") String geoJobsBaseUrl,
+      @Value("${analysis.base.url}") String analysisBaseUrl,
       GeoJobsUserApiKey userApiKey,
       DownstreamRelay downstreamRelay) {
-    this.geoJobsBaseUrl = StringUtils.trimTrailingCharacter(geoJobsBaseUrl, '/');
+    this.analysisBaseUrl = StringUtils.trimTrailingCharacter(analysisBaseUrl, '/');
     this.userApiKey = userApiKey;
     this.downstreamRelay = downstreamRelay;
-  }
-
-  public ResponseEntity<String> processDetectionSynchronously(
-      String detectionId, GeoJobsCreateDetection detection) {
-    return callGeoJobs(POST, uriOf(DETECTIONS, detectionId, "sync"), jsonRequest(detection));
   }
 
   public ResponseEntity<String> getDetection(String detectionId) {
@@ -69,17 +63,6 @@ public class GeoJobsBridge {
     return callGeoJobs(POST, uriOf(DETECTIONS, detectionId, "pdf"), rawRequest(pdf, pdfType));
   }
 
-  public ResponseEntity<String> sendDetectionRooferEmail(
-      String detectionId, GeoJobsProspect prospect) {
-    return callGeoJobs(
-        POST, uriOf(DETECTIONS, detectionId, "roofer", "email"), jsonRequest(prospect));
-  }
-
-  public ResponseEntity<String> processThreeDSynchronously(
-      String threeDId, GeoJobsThreeDRequest threeDRequest) {
-    return callGeoJobs(POST, uriOf(THREE_D, threeDId, "sync"), jsonRequest(threeDRequest));
-  }
-
   public ResponseEntity<String> getThreeD(String threeDId) {
     return callGeoJobs(GET, uriOf(THREE_D, threeDId), bodylessRequest());
   }
@@ -91,7 +74,8 @@ public class GeoJobsBridge {
   }
 
   public ResponseEntity<String> getCoverage(String rawQuery) {
-    return callGeoJobs(GET, queryUriOf("coverage", rawQuery, COVERAGE_PARAMS), bodylessRequest());
+    return callGeoJobs(
+        GET, queryUriOf("roof-coverage", rawQuery, COVERAGE_PARAMS), bodylessRequest());
   }
 
   public ResponseEntity<String> getGeocode(String rawQuery) {
@@ -114,7 +98,9 @@ public class GeoJobsBridge {
   }
 
   private UriComponentsBuilder pathBuilderOf(String... pathSegments) {
-    return UriComponentsBuilder.fromUriString(geoJobsBaseUrl).pathSegment(pathSegments);
+    return UriComponentsBuilder.fromUriString(analysisBaseUrl)
+        .pathSegment(V1)
+        .pathSegment(pathSegments);
   }
 
   private HttpEntity<Void> bodylessRequest() {

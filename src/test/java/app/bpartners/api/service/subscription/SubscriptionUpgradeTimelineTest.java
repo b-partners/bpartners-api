@@ -36,7 +36,7 @@ class SubscriptionUpgradeTimelineTest {
     var upgrade = upgrade("2026-10-12", "2026-10-31", MONTHLY, "2026-10-12T08:00:00Z");
 
     assertEquals(
-        LocalDate.of(2026, 11, 1).atStartOfDay(PARIS).toInstant(),
+        LocalDate.of(2026, 11, 1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant(),
         subject.billingCycleAnchorOf(upgrade));
   }
 

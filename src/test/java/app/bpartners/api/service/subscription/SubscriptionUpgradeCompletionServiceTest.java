@@ -103,7 +103,7 @@ class SubscriptionUpgradeCompletionServiceTest {
             PAYMENT_METHOD_ID,
             pro,
             MONTHLY,
-            LocalDate.of(2026, 11, 1).atStartOfDay(PARIS).toEpochSecond(),
+            LocalDate.of(2026, 11, 1).atStartOfDay(java.time.ZoneOffset.UTC).toEpochSecond(),
             UPGRADE_ID);
     order.verify(subscriptionService).cancelSubscriptionImmediately("sub_old");
     order

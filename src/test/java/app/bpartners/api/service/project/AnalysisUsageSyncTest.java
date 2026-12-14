@@ -19,7 +19,6 @@ import app.bpartners.api.model.detection.DetectionTracking;
 import app.bpartners.api.repository.UserAnalysisApiKeyRepository;
 import app.bpartners.api.repository.UserRepository;
 import app.bpartners.api.service.analysis.AnalysisMonitoringApi;
-import app.bpartners.api.service.analysis.ApiKeyHasher;
 import app.bpartners.api.service.analysis.MonitoredRequest;
 import app.bpartners.api.service.detection.DetectionTrackingService;
 import java.time.Instant;
@@ -32,7 +31,6 @@ import org.springframework.web.client.RestClientException;
 
 class AnalysisUsageSyncTest {
   AnalysisMonitoringApi monitoringApi = mock();
-  ApiKeyHasher apiKeyHasher = mock();
   UserAnalysisApiKeyRepository analysisApiKeyRepository = mock();
   UserRepository userRepository = mock();
   DetectionTrackingService detectionTrackingService = mock();
@@ -40,7 +38,6 @@ class AnalysisUsageSyncTest {
   AnalysisUsageSync subject =
       new AnalysisUsageSync(
           monitoringApi,
-          apiKeyHasher,
           analysisApiKeyRepository,
           userRepository,
           detectionTrackingService,
@@ -65,9 +62,7 @@ class AnalysisUsageSyncTest {
   }
 
   private void monitored(List<MonitoredRequest> requests) {
-    when(apiKeyHasher.sha256Hex("the-key")).thenReturn("hash");
-    when(monitoringApi.findAllByApiKeyHash(eq("hash"), any(), eq(1), anyInt()))
-        .thenReturn(requests);
+    when(monitoringApi.findAll(eq("the-key"), any(), eq(1), anyInt())).thenReturn(requests);
   }
 
   @Test
@@ -126,25 +121,22 @@ class AnalysisUsageSyncTest {
   @Test
   void a_full_page_makes_the_next_page_read() {
     keysOfUser(key(true));
-    when(apiKeyHasher.sha256Hex("the-key")).thenReturn("hash");
     var fullPage =
         new ArrayList<>(
             IntStream.range(0, 500).mapToObj(i -> request("GET", "/v1/geocode", 200)).toList());
-    when(monitoringApi.findAllByApiKeyHash(eq("hash"), any(), eq(1), eq(500))).thenReturn(fullPage);
-    when(monitoringApi.findAllByApiKeyHash(eq("hash"), any(), eq(2), eq(500)))
-        .thenReturn(List.of());
+    when(monitoringApi.findAll(eq("the-key"), any(), eq(1), eq(500))).thenReturn(fullPage);
+    when(monitoringApi.findAll(eq("the-key"), any(), eq(2), eq(500))).thenReturn(List.of());
 
     subject.sync(userId);
 
-    verify(monitoringApi, times(2)).findAllByApiKeyHash(eq("hash"), any(), anyInt(), eq(500));
-    verify(monitoringApi, never()).findAllByApiKeyHash(eq("hash"), any(), eq(3), anyInt());
+    verify(monitoringApi, times(2)).findAll(eq("the-key"), any(), anyInt(), eq(500));
+    verify(monitoringApi, never()).findAll(eq("the-key"), any(), eq(3), anyInt());
   }
 
   @Test
   void an_unreachable_analysis_does_not_fail_the_sync() {
     keysOfUser(key(true));
-    when(apiKeyHasher.sha256Hex("the-key")).thenReturn("hash");
-    when(monitoringApi.findAllByApiKeyHash(eq("hash"), any(), anyInt(), anyInt()))
+    when(monitoringApi.findAll(eq("the-key"), any(), anyInt(), anyInt()))
         .thenThrow(new RestClientException("down"));
 
     subject.sync(userId);

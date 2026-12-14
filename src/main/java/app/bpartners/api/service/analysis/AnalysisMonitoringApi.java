@@ -14,7 +14,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
-/** Reads the requests that the analysis API monitored, with its admin key. */
+/** Reads the requests that the analysis API monitored for a consumer, with the key of this one. */
 @Component
 public class AnalysisMonitoringApi {
   private static final ParameterizedTypeReference<List<MonitoredRequest>> REQUESTS =
@@ -22,31 +22,25 @@ public class AnalysisMonitoringApi {
 
   private final RestTemplate restTemplate;
   private final String analysisBaseUrl;
-  private final String analysisAdminApiKey;
 
   public AnalysisMonitoringApi(
-      RestTemplate restTemplate,
-      @Value("${analysis.base.url}") String analysisBaseUrl,
-      @Value("${analysis.admin.api.key}") String analysisAdminApiKey) {
+      RestTemplate restTemplate, @Value("${analysis.base.url}") String analysisBaseUrl) {
     this.restTemplate = restTemplate;
     this.analysisBaseUrl = StringUtils.trimTrailingCharacter(analysisBaseUrl, '/');
-    this.analysisAdminApiKey = analysisAdminApiKey;
   }
 
-  /** A page, from 1, of the requests made with the api key since a datetime, newest first. */
-  public List<MonitoredRequest> findAllByApiKeyHash(
-      String apiKeyHash, Instant from, int page, int pageSize) {
+  /** A page, from 1, of the requests of the key owner since a datetime, newest first. */
+  public List<MonitoredRequest> findAll(String apiKey, Instant from, int page, int pageSize) {
     var uri =
         UriComponentsBuilder.fromUriString(analysisBaseUrl)
             .pathSegment("v1", "monitored-requests")
-            .queryParam("apiKeyHash", apiKeyHash)
             .queryParam("from", from)
             .queryParam("page", page)
             .queryParam("pageSize", pageSize)
             .build()
             .toUri();
     var headers = new HttpHeaders();
-    headers.add(API_KEY_HEADER, analysisAdminApiKey);
+    headers.add(API_KEY_HEADER, apiKey);
     return restTemplate.exchange(uri, GET, new HttpEntity<>(headers), REQUESTS).getBody();
   }
 }

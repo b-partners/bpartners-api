@@ -10,7 +10,6 @@ import app.bpartners.api.model.detection.DetectionTracking;
 import app.bpartners.api.repository.UserAnalysisApiKeyRepository;
 import app.bpartners.api.repository.UserRepository;
 import app.bpartners.api.service.analysis.AnalysisMonitoringApi;
-import app.bpartners.api.service.analysis.ApiKeyHasher;
 import app.bpartners.api.service.analysis.MonitoredRequest;
 import app.bpartners.api.service.detection.DetectionTrackingService;
 import java.time.Duration;
@@ -23,10 +22,10 @@ import org.springframework.web.client.RestClientException;
 
 /**
  * Registers the projects that a user consumed, from the requests that the analysis API monitored
- * for its api keys. The first successful use of the result of a 2D detection (roofs properties,
- * image or pdf) registers its 2D analysis, the first successful 3D intersections request registers
- * its 3D model. Registering a step already done changes nothing, so the same requests may be read
- * again.
+ * for the user, read with its own api keys. The first successful use of the result of a 2D
+ * detection (roofs properties, image or pdf) registers its 2D analysis, the first successful 3D
+ * intersections request registers its 3D model. Registering a step already done changes nothing, so
+ * the same requests may be read again.
  */
 @Slf4j
 @Component
@@ -39,7 +38,6 @@ public class AnalysisUsageSync {
       Pattern.compile("^(?:/v1)?(?:/geo-jobs)?/3d/([^/]+)/intersections$");
 
   private final AnalysisMonitoringApi monitoringApi;
-  private final ApiKeyHasher apiKeyHasher;
   private final UserAnalysisApiKeyRepository analysisApiKeyRepository;
   private final UserRepository userRepository;
   private final DetectionTrackingService detectionTrackingService;
@@ -48,14 +46,12 @@ public class AnalysisUsageSync {
 
   public AnalysisUsageSync(
       AnalysisMonitoringApi monitoringApi,
-      ApiKeyHasher apiKeyHasher,
       UserAnalysisApiKeyRepository analysisApiKeyRepository,
       UserRepository userRepository,
       DetectionTrackingService detectionTrackingService,
       AnalysisProjectService analysisProjectService,
       @Value("${analysis.usage.sync.window.days:7}") long windowInDays) {
     this.monitoringApi = monitoringApi;
-    this.apiKeyHasher = apiKeyHasher;
     this.analysisApiKeyRepository = analysisApiKeyRepository;
     this.userRepository = userRepository;
     this.detectionTrackingService = detectionTrackingService;
@@ -75,10 +71,9 @@ public class AnalysisUsageSync {
   }
 
   private void sync(String userId, UserAnalysisApiKey key) {
-    var apiKeyHash = apiKeyHasher.sha256Hex(key.getApiKey());
     var from = now().minus(window);
     for (var page = 1; page <= MAX_PAGES; page++) {
-      var requests = monitoringApi.findAllByApiKeyHash(apiKeyHash, from, page, PAGE_SIZE);
+      var requests = monitoringApi.findAll(key.getApiKey(), from, page, PAGE_SIZE);
       requests.stream().filter(MonitoredRequest::isSuccessful).forEach(r -> register(userId, r));
       if (requests.size() < PAGE_SIZE) {
         return;

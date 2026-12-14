@@ -19,19 +19,17 @@ class AnalysisMonitoringApiTest {
 
   RestTemplate restTemplate = new RestTemplate();
   MockRestServiceServer analysis = MockRestServiceServer.bindTo(restTemplate).build();
-  AnalysisMonitoringApi subject =
-      new AnalysisMonitoringApi(restTemplate, BASE_URL + "/", "admin-key");
+  AnalysisMonitoringApi subject = new AnalysisMonitoringApi(restTemplate, BASE_URL + "/");
 
   @Test
-  void the_requests_of_an_api_key_are_read_with_the_admin_key() {
+  void the_requests_of_a_consumer_are_read_with_its_own_key() {
     var from = Instant.parse("2026-12-01T00:00:00Z");
     analysis
         .expect(
             requestTo(
-                BASE_URL
-                    + "/v1/monitored-requests?apiKeyHash=hash&from=2026-12-01T00:00:00Z&page=2&pageSize=10"))
+                BASE_URL + "/v1/monitored-requests?from=2026-12-01T00:00:00Z&page=2&pageSize=10"))
         .andExpect(method(GET))
-        .andExpect(header("x-api-key", "admin-key"))
+        .andExpect(header("x-api-key", "user-key"))
         .andRespond(
             withSuccess(
                 "[{\"id\":\"r1\",\"method\":\"PUT\",\"path\":\"/v1/3d/t1/intersections\","
@@ -42,7 +40,7 @@ class AnalysisMonitoringApiTest {
         List.of(
             new MonitoredRequest(
                 "PUT", "/v1/3d/t1/intersections", 200, Instant.parse("2026-12-02T10:00:00Z"))),
-        subject.findAllByApiKeyHash("hash", from, 2, 10));
+        subject.findAll("user-key", from, 2, 10));
     analysis.verify();
   }
 

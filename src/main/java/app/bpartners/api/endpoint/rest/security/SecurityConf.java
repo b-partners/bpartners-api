@@ -789,14 +789,6 @@ public class SecurityConf {
                     .requestMatchers(
                         new SelfUserMatcher(PUT, USER_ANALYSIS_PROJECT_PATH, authResourceProvider))
                     .authenticated()
-                    .requestMatchers(
-                        new SelfUserMatcher(
-                            PUT, "/users/*/analysisProjects/*/2d", authResourceProvider))
-                    .authenticated()
-                    .requestMatchers(
-                        new SelfUserMatcher(
-                            PUT, "/users/*/analysisProjects/*/3d", authResourceProvider))
-                    .authenticated()
                     .requestMatchers(POST, "/address/autocomplete")
                     .authenticated()
                     .requestMatchers(

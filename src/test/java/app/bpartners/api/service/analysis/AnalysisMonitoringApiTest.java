@@ -22,33 +22,34 @@ class AnalysisMonitoringApiTest {
   AnalysisMonitoringApi subject = new AnalysisMonitoringApi(restTemplate, BASE_URL + "/");
 
   @Test
-  void the_requests_of_a_consumer_are_read_with_its_own_key() {
+  void the_detections_of_a_consumer_are_read_with_its_own_key() {
     var from = Instant.parse("2026-12-01T00:00:00Z");
     analysis
         .expect(
             requestTo(
-                BASE_URL + "/v1/monitored-requests?from=2026-12-01T00:00:00Z&page=2&pageSize=10"))
+                BASE_URL + "/v1/monitored-detections?from=2026-12-01T00:00:00Z&page=2&pageSize=10"))
         .andExpect(method(GET))
         .andExpect(header("x-api-key", "user-key"))
         .andRespond(
             withSuccess(
-                "[{\"id\":\"r1\",\"method\":\"PUT\",\"path\":\"/v1/3d/t1/intersections\","
-                    + "\"status\":200,\"requestDatetime\":\"2026-12-02T10:00:00Z\"}]",
+                "[{\"id\":\"d1\",\"consumerId\":\"c1\",\"type\":\"MODEL_3D\","
+                    + "\"projectKey\":\"v1:abc\",\"externalReference\":null,"
+                    + "\"address\":\"1 rue de Paris\",\"zone\":null,"
+                    + "\"creationDatetime\":\"2026-12-02T10:00:00Z\"}]",
                 APPLICATION_JSON));
 
     assertEquals(
         List.of(
-            new MonitoredRequest(
-                "PUT", "/v1/3d/t1/intersections", 200, Instant.parse("2026-12-02T10:00:00Z"))),
+            new MonitoredDetection(
+                "d1",
+                "c1",
+                MonitoredDetection.Type.MODEL_3D,
+                "v1:abc",
+                null,
+                "1 rue de Paris",
+                null,
+                Instant.parse("2026-12-02T10:00:00Z"))),
         subject.findAll("user-key", from, 2, 10));
     analysis.verify();
-  }
-
-  @Test
-  void only_the_2xx_requests_are_successful() {
-    var datetime = Instant.now();
-    assertEquals(true, new MonitoredRequest("GET", "/p", 204, datetime).isSuccessful());
-    assertEquals(false, new MonitoredRequest("GET", "/p", 404, datetime).isSuccessful());
-    assertEquals(false, new MonitoredRequest("GET", "/p", 502, datetime).isSuccessful());
   }
 }

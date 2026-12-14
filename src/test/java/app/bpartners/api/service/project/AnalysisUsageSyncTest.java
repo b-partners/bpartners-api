@@ -16,10 +16,11 @@ import static org.mockito.Mockito.when;
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.UserAnalysisApiKey;
 import app.bpartners.api.model.detection.DetectionTracking;
+import app.bpartners.api.model.project.AnalysisProjectDescription;
 import app.bpartners.api.repository.UserAnalysisApiKeyRepository;
 import app.bpartners.api.repository.UserRepository;
 import app.bpartners.api.service.analysis.AnalysisMonitoringApi;
-import app.bpartners.api.service.analysis.MonitoredRequest;
+import app.bpartners.api.service.analysis.MonitoredDetection;
 import app.bpartners.api.service.detection.DetectionTrackingService;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -57,20 +58,29 @@ class AnalysisUsageSyncTest {
     when(analysisApiKeyRepository.getAllByUserId(userId)).thenReturn(List.of(key));
   }
 
-  private MonitoredRequest request(String method, String path, int status) {
-    return new MonitoredRequest(method, path, status, Instant.now());
+  private MonitoredDetection detection(MonitoredDetection.Type type, String projectKey) {
+    return new MonitoredDetection(
+        randomUUID().toString(),
+        randomUUID().toString(),
+        type,
+        projectKey,
+        "ref",
+        "1 rue de Paris",
+        "zone",
+        Instant.now());
   }
 
-  private void monitored(List<MonitoredRequest> requests) {
-    when(monitoringApi.findAll(eq("the-key"), any(), eq(1), anyInt())).thenReturn(requests);
+  private void monitored(List<MonitoredDetection> detections) {
+    when(monitoringApi.findAll(eq("the-key"), any(), eq(1), anyInt())).thenReturn(detections);
   }
 
   @Test
-  void using_the_result_of_a_detection_registers_its_2d_analysis() {
+  void a_monitored_2d_detection_registers_its_2d_analysis_under_its_project_key() {
     var user = mock(User.class);
     when(userRepository.getById(userId)).thenReturn(user);
     keysOfUser(key(true));
-    monitored(List.of(request("POST", "/v1/detections/d1/image", 200)));
+    var detection = detection(MonitoredDetection.Type.DETECTION_2D, "v1:abc");
+    monitored(List.of(detection));
 
     subject.sync(userId);
 
@@ -78,35 +88,29 @@ class AnalysisUsageSyncTest {
     ArgumentCaptor<List<DetectionTracking>> captor = ArgumentCaptor.forClass(List.class);
     verify(detectionTrackingService).computeTrackingWithUserActivity(captor.capture());
     var tracking = captor.getValue().getFirst();
-    assertEquals("d1", tracking.detectionIdentifier());
-    assertEquals("detection:d1", tracking.projectKey());
+    assertEquals(detection.id(), tracking.detectionIdentifier());
+    assertEquals("v1:abc", tracking.projectKey());
+    assertEquals("ref", tracking.externalReference());
+    assertEquals("1 rue de Paris", tracking.address());
+    assertEquals("zone", tracking.zone());
     assertEquals(user, tracking.user());
   }
 
   @Test
-  void using_the_intersections_of_a_3d_model_registers_its_3d_step() {
+  void a_monitored_3d_model_registers_its_3d_step_under_the_same_project_key() {
     keysOfUser(key(true));
-    monitored(List.of(request("PUT", "/geo-jobs/3d/t1/intersections", 200)));
+    monitored(List.of(detection(MonitoredDetection.Type.MODEL_3D, "v1:abc")));
 
     subject.sync(userId);
 
     verify(analysisProjectService)
-        .register(userId, "city-json:t1", null, MODEL_3D, "Modèle 3D : city-json:t1", null);
-  }
-
-  @Test
-  void a_failed_request_or_a_mere_read_registers_nothing() {
-    keysOfUser(key(true));
-    monitored(
-        List.of(
-            request("POST", "/v1/detections/d1/image", 502),
-            request("GET", "/v1/detections/d1", 200),
-            request("GET", "/v1/3d/t1", 200),
-            request("GET", "/v1/geocode", 200)));
-
-    subject.sync(userId);
-
-    verifyNoInteractions(detectionTrackingService, analysisProjectService);
+        .register(
+            userId,
+            "v1:abc",
+            "ref",
+            MODEL_3D,
+            "Modèle 3D : 1 rue de Paris",
+            AnalysisProjectDescription.ofAddress("1 rue de Paris"));
   }
 
   @Test
@@ -123,7 +127,9 @@ class AnalysisUsageSyncTest {
     keysOfUser(key(true));
     var fullPage =
         new ArrayList<>(
-            IntStream.range(0, 500).mapToObj(i -> request("GET", "/v1/geocode", 200)).toList());
+            IntStream.range(0, 500)
+                .mapToObj(i -> detection(MonitoredDetection.Type.MODEL_3D, "k" + i))
+                .toList());
     when(monitoringApi.findAll(eq("the-key"), any(), eq(1), eq(500))).thenReturn(fullPage);
     when(monitoringApi.findAll(eq("the-key"), any(), eq(2), eq(500))).thenReturn(List.of());
 

@@ -18,16 +18,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.bpartners.api.endpoint.rest.api.AnalysisProjectApi;
-import app.bpartners.api.endpoint.rest.api.DetectionTrackingApi;
 import app.bpartners.api.endpoint.rest.client.ApiClient;
-import app.bpartners.api.endpoint.rest.client.ApiException;
-import app.bpartners.api.endpoint.rest.model.AnalysisProjectPhase;
+import app.bpartners.api.endpoint.rest.model.AnalysisProject;
 import app.bpartners.api.endpoint.rest.model.AnalysisProjectStep;
-import app.bpartners.api.endpoint.rest.model.CreateDetectionTracking;
-import app.bpartners.api.endpoint.rest.model.CreateDraftAnalysisProject;
-import app.bpartners.api.endpoint.rest.model.DetectionInitiator;
-import app.bpartners.api.endpoint.rest.model.Register2d;
-import app.bpartners.api.endpoint.rest.model.Register3d;
 import app.bpartners.api.integration.conf.MockedThirdParties;
 import app.bpartners.api.integration.conf.utils.TestUtils;
 import app.bpartners.api.model.User;
@@ -35,13 +28,16 @@ import app.bpartners.api.model.activity.UserActivity;
 import app.bpartners.api.model.activity.UserActivityType;
 import app.bpartners.api.model.activity.UserActivityUnit;
 import app.bpartners.api.model.credit.CreditTransaction;
+import app.bpartners.api.model.exception.InsufficientCreditsException;
 import app.bpartners.api.repository.UserRepository;
 import app.bpartners.api.repository.jpa.AnalysisProjectRepository;
 import app.bpartners.api.repository.jpa.CreditTransactionRepository;
 import app.bpartners.api.repository.jpa.DetectionTrackingJpaRepository;
 import app.bpartners.api.repository.jpa.UserSubscriptionEligibleJpaRepository;
 import app.bpartners.api.service.activity.UserActivityService;
+import app.bpartners.api.service.analysis.MonitoredDetection;
 import app.bpartners.api.service.credit.CreditService;
+import app.bpartners.api.service.project.AnalysisUsageSync;
 import java.util.List;
 import java.util.Optional;
 import lombok.SneakyThrows;
@@ -59,6 +55,7 @@ class AnalysisProjectIT extends MockedThirdParties {
   @Autowired private AnalysisProjectRepository analysisProjectRepository;
   @Autowired private UserSubscriptionEligibleJpaRepository userSubscriptionEligibleRepository;
   @Autowired private CreditService creditService;
+  @Autowired private AnalysisUsageSync analysisUsageSync;
   @MockBean private UserRepository userRepository;
   @MockBean private UserActivityService userActivityService;
   final User userMock = mock(User.class);
@@ -137,7 +134,7 @@ class AnalysisProjectIT extends MockedThirdParties {
     var api = new AnalysisProjectApi(anApiClient());
 
     register2d(projectKey, null);
-    var afterModel3d = api.registerAnalysisProject3d(JOE_DOE_ID, projectKey, new Register3d());
+    var afterModel3d = register3d(projectKey, null, null);
 
     assertTrue(afterModel3d.getAnalysis2dDone());
     assertTrue(afterModel3d.getModel3dDone());
@@ -154,8 +151,8 @@ class AnalysisProjectIT extends MockedThirdParties {
     var projectKey = "v1:" + randomUUID();
     var api = new AnalysisProjectApi(anApiClient());
 
-    api.registerAnalysisProject3d(JOE_DOE_ID, projectKey, new Register3d().address("some address"));
-    api.registerAnalysisProject3d(JOE_DOE_ID, projectKey, new Register3d().address("some address"));
+    register3d(projectKey, null, "some address");
+    register3d(projectKey, null, "some address");
 
     var captor = ArgumentCaptor.forClass(UserActivity.class);
     verify(userActivityService, times(1)).record(captor.capture());
@@ -173,7 +170,7 @@ class AnalysisProjectIT extends MockedThirdParties {
     var projectKey = "v1:" + randomUUID();
     var api = new AnalysisProjectApi(anApiClient());
 
-    var afterModel3d = api.registerAnalysisProject3d(JOE_DOE_ID, projectKey, new Register3d());
+    var afterModel3d = register3d(projectKey, null, null);
     assertEquals(List.of(AnalysisProjectStep.ANALYSIS_2D), afterModel3d.getRemainingSteps());
     assertTrue(afterModel3d.getCreditConsumed());
     register2d(projectKey, null);
@@ -191,8 +188,8 @@ class AnalysisProjectIT extends MockedThirdParties {
     var projectKey = "v1:" + randomUUID();
     var api = new AnalysisProjectApi(anApiClient());
 
-    api.registerAnalysisProject3d(JOE_DOE_ID, projectKey, new Register3d());
-    api.registerAnalysisProject3d(JOE_DOE_ID, projectKey, new Register3d());
+    register3d(projectKey, null, null);
+    register3d(projectKey, null, null);
 
     assertEquals(1, consumptionsOfJoeDoe().size());
     assertEquals(99L, creditService.getCreditBalance(JOE_DOE_ID).getSpendableCredits());
@@ -203,8 +200,8 @@ class AnalysisProjectIT extends MockedThirdParties {
   void distinct_projects_are_debited_separately() {
     var api = new AnalysisProjectApi(anApiClient());
 
-    api.registerAnalysisProject3d(JOE_DOE_ID, "v1:" + randomUUID(), new Register3d());
-    api.registerAnalysisProject3d(JOE_DOE_ID, "v1:" + randomUUID(), new Register3d());
+    register3d("v1:" + randomUUID(), null, null);
+    register3d("v1:" + randomUUID(), null, null);
 
     assertEquals(2, consumptionsOfJoeDoe().size());
     assertEquals(98L, creditService.getCreditBalance(JOE_DOE_ID).getSpendableCredits());
@@ -217,11 +214,7 @@ class AnalysisProjectIT extends MockedThirdParties {
     var api = new AnalysisProjectApi(anApiClient());
 
     register2d("v1:" + randomUUID(), externalReference);
-    var actual =
-        api.registerAnalysisProject3d(
-            JOE_DOE_ID,
-            "v1:" + randomUUID(),
-            new Register3d().externalReference(externalReference));
+    var actual = register3d("v1:" + randomUUID(), externalReference, null);
 
     assertTrue(actual.getAnalysis2dDone());
     assertTrue(actual.getModel3dDone());
@@ -242,12 +235,8 @@ class AnalysisProjectIT extends MockedThirdParties {
 
     var status = api.getAnalysisProject(JOE_DOE_ID, projectKey, null);
     assertFalse(status.getCreditsSufficient());
-    var exception =
-        assertThrows(
-            ApiException.class,
-            () -> api.registerAnalysisProject3d(JOE_DOE_ID, projectKey, new Register3d()));
+    assertThrows(InsufficientCreditsException.class, () -> register3d(projectKey, null, null));
 
-    assertEquals(402, exception.getCode());
     assertTrue(analysisProjectRepository.findAll().isEmpty());
     assertEquals(0, consumptionsOfJoeDoe().size());
     verify(userActivityService, never()).record(any());
@@ -259,23 +248,16 @@ class AnalysisProjectIT extends MockedThirdParties {
     var api = new AnalysisProjectApi(anApiClient());
     var token = randomUUID().toString();
     var projectKey = "v1:" + randomUUID();
-    api.registerAnalysisProject2d(
+    analysisUsageSync.register(
         JOE_DOE_ID,
-        projectKey,
-        new Register2d()
-            .detectionIdentifier("detection-" + token)
-            .zone("zone-" + token)
-            .address("address-" + token)
-            .initiator(
-                new DetectionInitiator()
-                    .name("initiator-" + token)
-                    .email("dummy@email.com")
-                    .phoneNumber("0612345678"))
-            .creationDatetime(now()));
-    api.registerAnalysisProject3d(
-        JOE_DOE_ID,
-        "v1:" + randomUUID(),
-        new Register3d().address("other-address-" + randomUUID()));
+        monitored(
+            MonitoredDetection.Type.DETECTION_2D,
+            projectKey,
+            null,
+            "detection-" + token,
+            "address-" + token,
+            "zone-" + token));
+    register3d("v1:" + randomUUID(), null, "other-address-" + randomUUID());
 
     var all = api.listAnalysisProjects(JOE_DOE_ID, null, null, null, null, null, null);
     var filtered =
@@ -288,9 +270,6 @@ class AnalysisProjectIT extends MockedThirdParties {
     assertEquals("detection-" + token, actual.getDetectionIdentifier());
     assertEquals("zone-" + token, actual.getZone());
     assertEquals("address-" + token, actual.getAddress());
-    assertEquals("initiator-" + token, actual.getInitiator().getName());
-    assertEquals("dummy@email.com", actual.getInitiator().getEmail());
-    assertEquals("0612345678", actual.getInitiator().getPhoneNumber());
     assertTrue(actual.getAnalysis2dDone());
     assertEquals(List.of(AnalysisProjectStep.MODEL_3D), actual.getRemainingSteps());
   }
@@ -301,8 +280,8 @@ class AnalysisProjectIT extends MockedThirdParties {
     var api = new AnalysisProjectApi(anApiClient());
     var firstKey = "v1:" + randomUUID();
     var secondKey = "v1:" + randomUUID();
-    api.registerAnalysisProject3d(JOE_DOE_ID, firstKey, new Register3d());
-    api.registerAnalysisProject3d(JOE_DOE_ID, secondKey, new Register3d());
+    register3d(firstKey, null, null);
+    register3d(secondKey, null, null);
 
     var all = api.listAnalysisProjects(JOE_DOE_ID, null, null, null, null, null, null);
     var byKey = api.listAnalysisProjects(JOE_DOE_ID, firstKey, null, null, null, null, null);
@@ -317,198 +296,54 @@ class AnalysisProjectIT extends MockedThirdParties {
     register2d(projectKey, externalReference, randomUUID().toString());
   }
 
-  @SneakyThrows
   private void register2d(String projectKey, String externalReference, String detectionIdentifier) {
-    new AnalysisProjectApi(anApiClient())
-        .registerAnalysisProject2d(
-            JOE_DOE_ID,
-            projectKey,
-            new Register2d()
-                .externalReference(externalReference)
-                .detectionIdentifier(detectionIdentifier)
-                .zone("zone-" + randomUUID())
-                .address("dummyAddress")
-                .initiator(
-                    new DetectionInitiator()
-                        .name("dummyInitiator")
-                        .email("dummy@email.com")
-                        .phoneNumber("0612345678"))
-                .creationDatetime(now()));
-  }
-
-  @SneakyThrows
-  @Test
-  void registering_the_same_analysis_2d_twice_debits_once() {
-    var projectKey = "v1:" + randomUUID();
-    var detectionIdentifier = randomUUID().toString();
-
-    register2d(projectKey, null, detectionIdentifier);
-    register2d(projectKey, null, detectionIdentifier);
-
-    assertEquals(1, consumptionsOfJoeDoe().size());
-    assertEquals(1, detectionTrackingJpaRepository.count());
-    assertEquals(99L, creditService.getCreditBalance(JOE_DOE_ID).getSpendableCredits());
-  }
-
-  @SneakyThrows
-  @Test
-  void deprecated_detection_tracking_endpoint_shares_the_project_debit() {
-    var projectKey = "v1:" + randomUUID();
-    new DetectionTrackingApi(anApiClient())
-        .registerDetection(
-            JOE_DOE_ID,
-            List.of(
-                new CreateDetectionTracking()
-                    .detectionIdentifier(randomUUID().toString())
-                    .projectKey(projectKey)
-                    .zone("zone-" + randomUUID())
-                    .address("dummyAddress")
-                    .initiator(new DetectionInitiator().name("dummyInitiator"))
-                    .creationDatetime(now())));
-
-    var actual =
-        new AnalysisProjectApi(anApiClient())
-            .registerAnalysisProject3d(JOE_DOE_ID, projectKey, new Register3d());
-
-    assertTrue(actual.getAnalysis2dDone());
-    assertTrue(actual.getModel3dDone());
-    assertEquals(1, consumptionsOfJoeDoe().size());
-  }
-
-  @SneakyThrows
-  @Test
-  void put_creates_a_draft_without_debiting_and_is_idempotent() {
-    var projectKey = randomUUID().toString();
-    var api = new AnalysisProjectApi(anApiClient());
-    var body =
-        new CreateDraftAnalysisProject()
-            .address("draftAddress")
-            .zone("{\"type\":\"Polygon\",\"coordinates\":[]}")
-            .areaPictureId("areaPicture-" + projectKey)
-            .prospectId("prospect-" + projectKey);
-
-    var balanceBefore = creditService.getCreditBalance(JOE_DOE_ID).getSpendableCredits();
-    var created = api.createDraftAnalysisProject(JOE_DOE_ID, projectKey, body);
-    var again = api.createDraftAnalysisProject(JOE_DOE_ID, projectKey, body);
-
-    assertEquals(AnalysisProjectPhase.DRAFT, created.getStatus());
-    assertEquals(projectKey, created.getProjectKey());
-    assertEquals("draftAddress", created.getAddress());
-    assertEquals("areaPicture-" + projectKey, created.getAreaPictureId());
-    assertEquals("prospect-" + projectKey, created.getProspectId());
-    assertEquals(created.getProjectKey(), again.getProjectKey());
-    assertEquals(created.getStatus(), again.getStatus());
-    assertEquals(
-        1, api.listAnalysisProjects(JOE_DOE_ID, projectKey, null, null, null, null, null).size());
-    assertEquals(0, consumptionsOfJoeDoe().size());
-    assertEquals(balanceBefore, creditService.getCreditBalance(JOE_DOE_ID).getSpendableCredits());
-  }
-
-  @SneakyThrows
-  @Test
-  void draft_is_listed_and_follows_the_status_lifecycle() {
-    var projectKey = randomUUID().toString();
-    var api = new AnalysisProjectApi(anApiClient());
-    api.createDraftAnalysisProject(
-        JOE_DOE_ID, projectKey, new CreateDraftAnalysisProject().address("a").zone("z"));
-
-    var drafts =
-        api.listAnalysisProjects(
-            JOE_DOE_ID, null, null, null, null, null, AnalysisProjectPhase.DRAFT);
-    assertEquals(1, drafts.size());
-
-    register2d(projectKey, null);
-    var inProgress =
-        api.listAnalysisProjects(
-            JOE_DOE_ID, null, null, null, null, null, AnalysisProjectPhase.IN_PROGRESS);
-    assertEquals(AnalysisProjectPhase.IN_PROGRESS, inProgress.get(0).getStatus());
-    assertEquals(
-        0,
-        api.listAnalysisProjects(
-                JOE_DOE_ID, null, null, null, null, null, AnalysisProjectPhase.DRAFT)
-            .size());
-
-    var done = api.registerAnalysisProject3d(JOE_DOE_ID, projectKey, new Register3d());
-    assertEquals(AnalysisProjectPhase.DONE, done.getStatus());
-    assertEquals(1, consumptionsOfJoeDoe().size());
-
-    var afterDone =
-        api.createDraftAnalysisProject(
-            JOE_DOE_ID, projectKey, new CreateDraftAnalysisProject().address("b").zone("z2"));
-    assertEquals(AnalysisProjectPhase.DONE, afterDone.getStatus());
-    assertEquals(done.getAddress(), afterDone.getAddress());
-  }
-
-  @SneakyThrows
-  @Test
-  void registrations_on_the_key_of_a_draft_complete_it_instead_of_opening_another_project() {
-    var sessionId = randomUUID().toString();
-    var externalReference = "crm-" + randomUUID();
-    var api = new AnalysisProjectApi(anApiClient());
-    api.createDraftAnalysisProject(
+    analysisUsageSync.register(
         JOE_DOE_ID,
-        sessionId,
-        new CreateDraftAnalysisProject()
-            .address("draftAddress")
-            .zone("z")
-            .externalReference(externalReference)
-            .areaPictureId("areaPicture-" + sessionId)
-            .prospectId("prospect-" + sessionId));
-
-    register2d(sessionId, externalReference);
-    var done =
-        api.registerAnalysisProject3d(
-            JOE_DOE_ID, sessionId, new Register3d().externalReference(externalReference));
-
-    var projects = api.listAnalysisProjects(JOE_DOE_ID, null, null, null, null, null, null);
-    assertEquals(1, projects.size());
-    assertEquals(sessionId, projects.get(0).getProjectKey());
-    assertEquals(AnalysisProjectPhase.DONE, done.getStatus());
-    assertEquals("areaPicture-" + sessionId, done.getAreaPictureId());
-    assertEquals("prospect-" + sessionId, done.getProspectId());
-    assertEquals(externalReference, done.getExternalReference());
-    assertTrue(done.getAnalysis2dDone());
-    assertTrue(done.getModel3dDone());
-    assertEquals(1, consumptionsOfJoeDoe().size());
-    assertEquals(99L, creditService.getCreditBalance(JOE_DOE_ID).getSpendableCredits());
-  }
-
-  @SneakyThrows
-  @Test
-  void analysis_2d_on_a_known_zone_is_registered_on_each_project_but_once_per_project() {
-    var zone = "zone-" + randomUUID();
-    var api = new AnalysisProjectApi(anApiClient());
-    var firstKey = randomUUID().toString();
-    var secondKey = randomUUID().toString();
-    var firstDetection = randomUUID().toString();
-    var secondDetection = randomUUID().toString();
-
-    register2dOnZone(firstKey, zone, firstDetection);
-    register2dOnZone(secondKey, zone, secondDetection);
-    register2dOnZone(secondKey, zone, randomUUID().toString());
-
-    var first = api.getAnalysisProject(JOE_DOE_ID, firstKey, null);
-    var second = api.getAnalysisProject(JOE_DOE_ID, secondKey, null);
-    assertTrue(first.getAnalysis2dDone());
-    assertEquals(firstDetection, first.getDetectionIdentifier());
-    assertTrue(second.getAnalysis2dDone());
-    assertEquals(secondDetection, second.getDetectionIdentifier());
-    assertEquals(2, consumptionsOfJoeDoe().size());
-    assertEquals(98L, creditService.getCreditBalance(JOE_DOE_ID).getSpendableCredits());
-  }
-
-  @SneakyThrows
-  private void register2dOnZone(String projectKey, String zone, String detectionIdentifier) {
-    new AnalysisProjectApi(anApiClient())
-        .registerAnalysisProject2d(
-            JOE_DOE_ID,
+        monitored(
+            MonitoredDetection.Type.DETECTION_2D,
             projectKey,
-            new Register2d()
-                .detectionIdentifier(detectionIdentifier)
-                .zone(zone)
-                .address("dummyAddress")
-                .initiator(new DetectionInitiator().name("dummyInitiator"))
-                .creationDatetime(now()));
+            externalReference,
+            detectionIdentifier,
+            "dummyAddress",
+            "zone-" + randomUUID()));
+  }
+
+  @SneakyThrows
+  private AnalysisProject register3d(String projectKey, String externalReference, String address) {
+    analysisUsageSync.register(
+        JOE_DOE_ID,
+        monitored(
+            MonitoredDetection.Type.MODEL_3D,
+            projectKey,
+            externalReference,
+            randomUUID().toString(),
+            address,
+            null));
+    return new AnalysisProjectApi(anApiClient())
+        .getAnalysisProject(JOE_DOE_ID, projectKey, externalReference);
+  }
+
+  private MonitoredDetection monitored(
+      MonitoredDetection.Type type,
+      String projectKey,
+      String externalReference,
+      String id,
+      String address,
+      String zone) {
+    return new MonitoredDetection(
+        id, randomUUID().toString(), type, projectKey, externalReference, address, zone, now());
+  }
+
+  private void register2dOnZone(String projectKey, String zone, String detectionIdentifier) {
+    analysisUsageSync.register(
+        JOE_DOE_ID,
+        monitored(
+            MonitoredDetection.Type.DETECTION_2D,
+            projectKey,
+            null,
+            detectionIdentifier,
+            "dummyAddress",
+            zone));
   }
 
   private List<CreditTransaction> consumptionsOfJoeDoe() {

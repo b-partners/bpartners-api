@@ -6,6 +6,7 @@ import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.exception.ApiException;
@@ -17,7 +18,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
-import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 /**
@@ -77,8 +77,12 @@ public class AnalysisApiKeyApi {
       restTemplate.exchange(
           analysisBaseUrl + "/v1/whoami", GET, new HttpEntity<>(headers), String.class);
       return true;
-    } catch (HttpClientErrorException e) {
-      return e.getStatusCode().value() != 403;
+    } catch (ApiException e) {
+      var status = e.getStatusCode();
+      if (status == null || !status.is4xxClientError()) {
+        throw e;
+      }
+      return !FORBIDDEN.equals(status);
     }
   }
 

@@ -2,6 +2,7 @@ package app.bpartners.api.service.event;
 
 import app.bpartners.api.endpoint.event.EventProducer;
 import app.bpartners.api.endpoint.event.model.AnalysisApiKeyCheckTriggered;
+import app.bpartners.api.endpoint.event.model.UserApiKeyRepairRequested;
 import app.bpartners.api.model.UserAnalysisApiKey;
 import app.bpartners.api.repository.UserAnalysisApiKeyRepository;
 import app.bpartners.api.repository.UserRepository;
@@ -75,16 +76,21 @@ public class AnalysisApiKeyCheckTriggeredService implements Consumer<AnalysisApi
       return;
     }
 
+    var repairNeeded = false;
     for (var key : enabledKeys) {
       if (analysisApiKeyApi.isRecognized(key.getApiKey())) {
         log.info(
-            PREFIX + "User(id={}) analysis key(id={}) is known by geo-jobs", userId, key.getId());
+            PREFIX + "User(id={}) analysis key(id={}) is known by analysis", userId, key.getId());
       } else {
+        repairNeeded = true;
         log.error(
-            FAILURE_PREFIX + "User(id={}) analysis key(id={}) is NOT recognized by geo-jobs",
+            FAILURE_PREFIX + "User(id={}) analysis key(id={}) is NOT recognized by analysis",
             userId,
             key.getId());
       }
+    }
+    if (repairNeeded) {
+      eventProducer.accept(List.of(new UserApiKeyRepairRequested(userId)));
     }
   }
 }

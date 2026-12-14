@@ -18,8 +18,9 @@ public class UserAnalysisApiKeyCreationService implements Consumer<UserAnalysisA
 
   @Override
   public void accept(UserAnalysisApiKeyCreation event) {
-    var user = userRepository.getById(event.getUserId());
-    var createdKey = userAnalysisApiKeyService.getAnalysisApiKey(user);
+    var createdKey =
+        userAnalysisApiKeyService.getAnalysisApiKey(userRepository.getById(event.getUserId()));
+    var user = createdKey.getUser();
     boolean alreadyKnown =
         user.getAnalysisApiKeys().stream()
             .anyMatch(key -> key.getApiKey().equals(createdKey.getApiKey()));

@@ -21,8 +21,8 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 /**
- * Each user of the dashboard is a consumer of the analysis API, which owns its api keys. The admin
- * key only creates the consumers and their keys.
+ * Each user of the dashboard is a consumer of the analysis API, under its analysis consumer id,
+ * which owns its api keys. The admin key only creates the consumers and their keys.
  */
 @Component
 public class AnalysisApiKeyApi {
@@ -44,7 +44,11 @@ public class AnalysisApiKeyApi {
 
   /** Creates the consumer of the user if it is unknown, then a key for it. */
   public List<CreatedAnalysisApiKey> createAnalysisApiKeys(User user) {
-    var consumerUrl = analysisBaseUrl + "/v1/consumers/" + user.getId();
+    if (user.getAnalysisConsumerId() == null) {
+      throw new ApiException(
+          SERVER_EXCEPTION, user.describe() + " has no analysis consumer id yet");
+    }
+    var consumerUrl = analysisBaseUrl + "/v1/consumers/" + user.getAnalysisConsumerId();
     restTemplate.exchange(
         consumerUrl,
         PUT,
@@ -61,8 +65,7 @@ public class AnalysisApiKeyApi {
             .getBody();
     if (created == null || created.get("key") == null) {
       throw new ApiException(
-          SERVER_EXCEPTION,
-          "Analysis api failed to create the api key of User(id=" + user.getId() + ")");
+          SERVER_EXCEPTION, "Analysis api failed to create the api key of " + user.describe());
     }
     return List.of(new CreatedAnalysisApiKey(created.get("key").toString(), now()));
   }
@@ -79,7 +82,7 @@ public class AnalysisApiKeyApi {
     }
   }
 
-  /** Revokes the key of the consumer that is the user. */
+  /** Revokes a key of the analysis consumer. */
   public RevokedAnalysisApiKey requestAnalysisApiKeyRevocation(
       String consumerId, String apiKeyToRevoke) {
     var keysUrl = analysisBaseUrl + "/v1/consumers/" + consumerId + "/api-keys";

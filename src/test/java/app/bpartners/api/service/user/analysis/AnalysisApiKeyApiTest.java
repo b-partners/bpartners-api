@@ -38,7 +38,13 @@ class AnalysisApiKeyApiTest {
   void the_user_becomes_a_consumer_of_analysis_then_gets_a_key() {
     var userId = randomUUID().toString();
     var user =
-        User.builder().id(userId).firstName("John").lastName("Doe").email("john@doe.com").build();
+        User.builder()
+            .id(randomUUID().toString())
+            .analysisConsumerId(userId)
+            .firstName("John")
+            .lastName("Doe")
+            .email("john@doe.com")
+            .build();
     analysis
         .expect(requestTo(BASE_URL + "/v1/consumers/" + userId))
         .andExpect(method(PUT))
@@ -60,10 +66,23 @@ class AnalysisApiKeyApiTest {
   }
 
   @Test
+  void a_user_without_consumer_id_cannot_get_a_key() {
+    var user = User.builder().id(randomUUID().toString()).build();
+
+    assertThrows(ApiException.class, () -> subject.createAnalysisApiKeys(user));
+  }
+
+  @Test
   void a_missing_key_in_the_answer_is_a_server_exception() {
     var userId = randomUUID().toString();
     var user =
-        User.builder().id(userId).firstName("John").lastName("Doe").email("john@doe.com").build();
+        User.builder()
+            .id(randomUUID().toString())
+            .analysisConsumerId(userId)
+            .firstName("John")
+            .lastName("Doe")
+            .email("john@doe.com")
+            .build();
     analysis
         .expect(requestTo(BASE_URL + "/v1/consumers/" + userId))
         .andRespond(withSuccess("{}", APPLICATION_JSON));

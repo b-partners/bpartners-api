@@ -74,7 +74,7 @@ Globals:
         GOOGLE_CAPTCHA_SECRET: !Sub '{{resolve:ssm:/bpartners/${Env}/google/captcha/secret}}'
         GOOGLE_CAPTCHA_URL: !Sub '{{resolve:ssm:/bpartners/${Env}/google/captcha/url}}'
         ANALYSIS_BASE_URL: !Sub '{{resolve:ssm:/bpartners/${Env}/analysis/base-url}}'
-        ANALYSIS_ADMIN_API_KEY: !Sub '{{resolve:ssm:/bpartners/${Env}/analysis/admin/api-key}}'
+        ANALYSIS_ADMIN_API_KEY: !Sub '{{resolve:ssm:/bpartners/${Env}/analysis/service/api-key}}'
         GEODATA_IMAGERY_BASEURL: !Sub '{{resolve:ssm:/bpartners/${Env}/geodata/base-url}}'
         GEODATA_API_KEY: !Sub '{{resolve:ssm:/bpartners/${Env}/geodata/api-key}}'
         LLM_BASE_URL: !Sub '{{resolve:ssm:/bpartners/${Env}/llm/base-url}}'

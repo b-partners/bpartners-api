@@ -33,7 +33,7 @@ STRIPE_WEBHOOK_SECRET: !Sub '{{resolve:ssm:/bpartners/${Env}/stripe/webhook/secr
 SUBSCRIPTION_USER_CREDIT_ID: !Sub '{{resolve:ssm:/bpartners/${Env}/subscription/user/id}}'
 DASHBOARD_URL: !Sub '{{resolve:ssm:/bpartners/${Env}/dashboard/url}}'
 ANALYSIS_BASE_URL: !Sub '{{resolve:ssm:/bpartners/${Env}/analysis/base-url}}'
-ANALYSIS_ADMIN_API_KEY: !Sub '{{resolve:ssm:/bpartners/${Env}/analysis/admin/api-key}}'
+ANALYSIS_ADMIN_API_KEY: !Sub '{{resolve:ssm:/bpartners/${Env}/analysis/service/api-key}}'
 GEODATA_API_KEY: !Sub '{{resolve:ssm:/bpartners/${Env}/geodata/api-key}}'
 LLM_BASE_URL: !Sub '{{resolve:ssm:/bpartners/${Env}/llm/base-url}}'
 LLM_API_KEY: !Sub '{{resolve:ssm:/bpartners/${Env}/llm/api-key}}'

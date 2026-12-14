@@ -7,6 +7,7 @@ import static java.util.UUID.randomUUID;
 import app.bpartners.api.model.UserAnalysisApiKey;
 import app.bpartners.api.model.detection.DetectionInitiator;
 import app.bpartners.api.model.detection.DetectionTracking;
+import app.bpartners.api.model.exception.ApiException;
 import app.bpartners.api.model.project.AnalysisProjectDescription;
 import app.bpartners.api.repository.UserAnalysisApiKeyRepository;
 import app.bpartners.api.repository.UserRepository;
@@ -61,7 +62,7 @@ public class AnalysisUsageSync {
       analysisApiKeyRepository.getAllByUserId(userId).stream()
           .filter(UserAnalysisApiKey::isEnabled)
           .forEach(key -> sync(userId, key));
-    } catch (RestClientException e) {
+    } catch (RestClientException | ApiException e) {
       log.warn("Unable to read the requests monitored by analysis for User(id={})", userId, e);
     }
   }

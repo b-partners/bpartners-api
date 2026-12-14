@@ -857,8 +857,6 @@ public class SecurityConf {
                         new SelfUserMatcher(
                             GET, "/users/*/creditTransactions/*", authResourceProvider))
                     .authenticated()
-                    .requestMatchers(POST, "/geo-jobs/detections/*/sync")
-                    .authenticated()
                     .requestMatchers(GET, "/geo-jobs/detections/*")
                     .authenticated()
                     .requestMatchers(PUT, "/geo-jobs/detections/*/roofs/properties")
@@ -866,10 +864,6 @@ public class SecurityConf {
                     .requestMatchers(POST, "/geo-jobs/detections/*/image")
                     .authenticated()
                     .requestMatchers(POST, "/geo-jobs/detections/*/pdf")
-                    .authenticated()
-                    .requestMatchers(POST, "/geo-jobs/detections/*/roofer/email")
-                    .authenticated()
-                    .requestMatchers(POST, "/geo-jobs/3d/*/sync")
                     .authenticated()
                     .requestMatchers(GET, "/geo-jobs/3d/*")
                     .authenticated()
@@ -907,13 +901,10 @@ public class SecurityConf {
         new AntPathRequestMatcher("/geodata/geocode", GET.name()),
         new AntPathRequestMatcher("/geodata/lidar/caching/*", PUT.name()),
         new AntPathRequestMatcher("/geoserver/wms"),
-        new AntPathRequestMatcher("/geo-jobs/detections/*/sync", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*", GET.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*/roofs/properties", PUT.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*/image", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*/pdf", POST.name()),
-        new AntPathRequestMatcher("/geo-jobs/detections/*/roofer/email", POST.name()),
-        new AntPathRequestMatcher("/geo-jobs/3d/*/sync", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/3d/*", GET.name()),
         new AntPathRequestMatcher("/geo-jobs/3d/*/intersections", PUT.name()),
         new AntPathRequestMatcher("/geo-jobs/coverage", GET.name()),

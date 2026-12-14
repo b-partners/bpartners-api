@@ -4,6 +4,7 @@ import static java.util.UUID.randomUUID;
 
 import app.bpartners.api.endpoint.event.model.UserApiKeySync;
 import app.bpartners.api.repository.UserRepository;
+import app.bpartners.api.service.user.UserAnalysisApiKeyService;
 import app.bpartners.api.service.user.analysis.AnalysisApiKeyApi;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ public class UserApiKeySyncService implements Consumer<UserApiKeySync> {
   private static final String PREFIX = "[UAKS] ";
   private final UserRepository userRepository;
   private final AnalysisApiKeyApi analysisApiKeyApi;
+  private final UserAnalysisApiKeyService userAnalysisApiKeyService;
 
   @Override
   public void accept(UserApiKeySync event) {
@@ -26,6 +28,6 @@ public class UserApiKeySyncService implements Consumer<UserApiKeySync> {
       userRepository.save(user);
       log.info(PREFIX + "User(id={}) had no dashboard api key, one was generated", user.getId());
     }
-    analysisApiKeyApi.createAnalysisApiKeys(user);
+    analysisApiKeyApi.createAnalysisApiKeys(userAnalysisApiKeyService.withAnalysisConsumerId(user));
   }
 }

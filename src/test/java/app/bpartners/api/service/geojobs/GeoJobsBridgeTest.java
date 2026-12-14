@@ -20,20 +20,15 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
 import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
-import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationObjectType;
-import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationType;
 import app.bpartners.api.endpoint.rest.model.GeoJobsFeature;
-import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
-import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.bridge.DownstreamRelay;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
 class GeoJobsBridgeTest {
-  private static final String GEO_JOBS_BASE_URL = "http://geo-jobs.local";
+  private static final String ANALYSIS_BASE_URL = "http://analysis.local";
   private static final String USER_API_KEY = "user-analysis-key";
   private static final String DETECTION_JSON = "{\"id\":\"det-1\"}";
   private static final String THREE_D_JSON = "{\"id\":\"3d-1\"}";
@@ -42,58 +37,16 @@ class GeoJobsBridgeTest {
   MockRestServiceServer geoJobs = MockRestServiceServer.bindTo(restTemplate).build();
   GeoJobsUserApiKey userApiKey = mock();
   GeoJobsBridge subject =
-      new GeoJobsBridge(GEO_JOBS_BASE_URL + "/", userApiKey, new DownstreamRelay(restTemplate));
+      new GeoJobsBridge(ANALYSIS_BASE_URL + "/", userApiKey, new DownstreamRelay(restTemplate));
 
   GeoJobsBridgeTest() {
     when(userApiKey.ofAuthenticatedUser()).thenReturn(USER_API_KEY);
   }
 
   @Test
-  void processDetectionSynchronously_posts_json_body_with_user_key_and_encoded_id() {
-    geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/detections/det%201/sync"))
-        .andExpect(method(POST))
-        .andExpect(header("x-api-key", USER_API_KEY))
-        .andExpect(header("Content-Type", "application/json"))
-        .andExpect(content().json("{\"emailReceiver\":\"a@b.c\",\"zoneName\":\"zone\"}"))
-        .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
-
-    var response =
-        subject.processDetectionSynchronously(
-            "det 1", new GeoJobsCreateDetection().emailReceiver("a@b.c").zoneName("zone"));
-
-    assertEquals(DETECTION_JSON, response.getBody());
-    assertEquals(APPLICATION_JSON, response.getHeaders().getContentType());
-    geoJobs.verify();
-  }
-
-  @Test
-  void processDetectionSynchronously_forwards_the_analysis_project() {
-    geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/detections/det-1/sync"))
-        .andExpect(method(POST))
-        .andExpect(
-            content()
-                .json(
-                    "{\"emailReceiver\":\"a@b.c\",\"zoneName\":\"zone\","
-                        + "\"projectKey\":\"session-1\",\"externalReference\":\"crm-42\"}"))
-        .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
-
-    subject.processDetectionSynchronously(
-        "det-1",
-        new GeoJobsCreateDetection()
-            .emailReceiver("a@b.c")
-            .zoneName("zone")
-            .projectKey("session-1")
-            .externalReference("crm-42"));
-
-    geoJobs.verify();
-  }
-
-  @Test
   void getDetection_gets_with_user_key() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/detections/det-1"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1"))
         .andExpect(method(GET))
         .andExpect(header("x-api-key", USER_API_KEY))
         .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
@@ -107,7 +60,7 @@ class GeoJobsBridgeTest {
   @Test
   void computeDetectionRoofsProperties_puts_with_user_key() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/detections/det-1/roofs/properties"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1/roofs/properties"))
         .andExpect(method(PUT))
         .andExpect(header("x-api-key", USER_API_KEY))
         .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
@@ -122,7 +75,7 @@ class GeoJobsBridgeTest {
   void uploadDetectionImage_forwards_bytes_and_content_type() {
     var image = new byte[] {(byte) 0x89, 'P', 'N', 'G', 0, (byte) 0xFF};
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/detections/det-1/image"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1/image"))
         .andExpect(method(POST))
         .andExpect(header("x-api-key", USER_API_KEY))
         .andExpect(header("Content-Type", "image/png"))
@@ -139,7 +92,7 @@ class GeoJobsBridgeTest {
   void uploadDetectionPdf_forwards_bytes_and_content_type() {
     var pdf = new byte[] {'%', 'P', 'D', 'F', 0, (byte) 0xFF};
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/detections/det-1/pdf"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1/pdf"))
         .andExpect(method(POST))
         .andExpect(header("x-api-key", USER_API_KEY))
         .andExpect(header("Content-Type", "application/pdf"))
@@ -153,74 +106,9 @@ class GeoJobsBridgeTest {
   }
 
   @Test
-  void sendDetectionRooferEmail_posts_prospect_json() {
-    geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/detections/det-1/roofer/email"))
-        .andExpect(method(POST))
-        .andExpect(header("x-api-key", USER_API_KEY))
-        .andExpect(content().json("{\"email\":\"a@b.c\",\"firstName\":\"Jo\"}"))
-        .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
-
-    var response =
-        subject.sendDetectionRooferEmail(
-            "det-1", new GeoJobsProspect().email("a@b.c").firstName("Jo"));
-
-    assertEquals(DETECTION_JSON, response.getBody());
-    geoJobs.verify();
-  }
-
-  @Test
-  void processThreeDSynchronously_posts_request_json() {
-    geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/3d/3d-1/sync"))
-        .andExpect(method(POST))
-        .andExpect(header("x-api-key", USER_API_KEY))
-        .andExpect(
-            content()
-                .json(
-                    "{\"delimitationObjectType\":\"BUILDING_ROOF\","
-                        + "\"delimitationType\":\"USER_DEFINED_DELIMITATION\"}"))
-        .andRespond(withSuccess(THREE_D_JSON, APPLICATION_JSON));
-
-    var response =
-        subject.processThreeDSynchronously(
-            "3d-1",
-            new GeoJobsThreeDRequest()
-                .delimitationObjectType(GeoJobsDelimitationObjectType.fromValue("BUILDING_ROOF"))
-                .delimitationType(GeoJobsDelimitationType.USER_DEFINED_DELIMITATION));
-
-    assertEquals(THREE_D_JSON, response.getBody());
-    geoJobs.verify();
-  }
-
-  @Test
-  void processThreeDSynchronously_forwards_the_analysis_project() {
-    geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/3d/3d-1/sync"))
-        .andExpect(method(POST))
-        .andExpect(
-            content()
-                .json(
-                    "{\"delimitationObjectType\":\"BUILDING_ROOF\","
-                        + "\"delimitationType\":\"USER_DEFINED_DELIMITATION\","
-                        + "\"projectKey\":\"session-1\",\"externalReference\":\"crm-42\"}"))
-        .andRespond(withSuccess(THREE_D_JSON, APPLICATION_JSON));
-
-    subject.processThreeDSynchronously(
-        "3d-1",
-        new GeoJobsThreeDRequest()
-            .delimitationObjectType(GeoJobsDelimitationObjectType.fromValue("BUILDING_ROOF"))
-            .delimitationType(GeoJobsDelimitationType.USER_DEFINED_DELIMITATION)
-            .projectKey("session-1")
-            .externalReference("crm-42"));
-
-    geoJobs.verify();
-  }
-
-  @Test
   void getThreeD_gets_with_user_key() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/3d/3d-1"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1"))
         .andExpect(method(GET))
         .andExpect(header("x-api-key", USER_API_KEY))
         .andRespond(withSuccess(THREE_D_JSON, APPLICATION_JSON));
@@ -234,7 +122,7 @@ class GeoJobsBridgeTest {
   @Test
   void computeThreeDIntersections_puts_feature_json() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/3d/3d-1/intersections"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1/intersections"))
         .andExpect(method(PUT))
         .andExpect(header("x-api-key", USER_API_KEY))
         .andExpect(content().json("{\"feature\":{\"type\":\"Feature\"}}"))
@@ -255,8 +143,8 @@ class GeoJobsBridgeTest {
     geoJobs
         .expect(
             requestTo(
-                GEO_JOBS_BASE_URL
-                    + "/coverage?address=1%20rue%20de%20Paris&longitude=2.35&latitude=48.85"
+                ANALYSIS_BASE_URL
+                    + "/v1/roof-coverage?address=1%20rue%20de%20Paris&longitude=2.35&latitude=48.85"
                     + "&types=IMAGERY&types=LIDAR"))
         .andExpect(method(GET))
         .andExpect(header("x-api-key", USER_API_KEY))
@@ -274,7 +162,7 @@ class GeoJobsBridgeTest {
   @Test
   void getCoverage_without_params_calls_bare_path() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/coverage"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/roof-coverage"))
         .andRespond(withSuccess("{}", APPLICATION_JSON));
 
     subject.getCoverage(null);
@@ -285,7 +173,7 @@ class GeoJobsBridgeTest {
   @Test
   void getGeocode_forwards_position_and_skips_absent_address() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/geocode?longitude=2.35&latitude=48.85"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/geocode?longitude=2.35&latitude=48.85"))
         .andExpect(method(GET))
         .andExpect(header("x-api-key", USER_API_KEY))
         .andRespond(withSuccess("{\"type\":\"Feature\"}", APPLICATION_JSON));
@@ -299,7 +187,7 @@ class GeoJobsBridgeTest {
   @Test
   void getGeocode_forwards_an_encoded_address_unchanged() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/geocode?address=Tour%20Eiffel%2C%20Paris"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/geocode?address=Tour%20Eiffel%2C%20Paris"))
         .andRespond(withSuccess("{}", APPLICATION_JSON));
 
     subject.getGeocode("address=Tour%20Eiffel%2C%20Paris");
@@ -310,7 +198,7 @@ class GeoJobsBridgeTest {
   @Test
   void getGeocode_drops_unknown_params_and_the_callers_api_key() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/geocode?address=a"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/geocode?address=a"))
         .andExpect(header("x-api-key", USER_API_KEY))
         .andRespond(withSuccess("{}", APPLICATION_JSON));
 
@@ -322,7 +210,7 @@ class GeoJobsBridgeTest {
   @Test
   void getCoverage_forwards_plain_commas_and_plus_as_received() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/coverage?address=Tour+Eiffel,+Paris"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/roof-coverage?address=Tour+Eiffel,+Paris"))
         .andRespond(withSuccess("{}", APPLICATION_JSON));
 
     subject.getCoverage("address=Tour+Eiffel,+Paris");
@@ -333,7 +221,7 @@ class GeoJobsBridgeTest {
   @Test
   void geo_jobs_client_error_is_relayed_with_its_status_body_and_content_type() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/detections/det-1"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1"))
         .andRespond(
             withStatus(FORBIDDEN)
                 .body("{\"message\":\"forbidden\"}")
@@ -349,11 +237,11 @@ class GeoJobsBridgeTest {
   @Test
   void geo_jobs_bad_request_on_post_is_relayed() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/detections/det-1/sync"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1/pdf"))
         .andRespond(
             withStatus(BAD_REQUEST).body("{\"message\":\"bad\"}").contentType(APPLICATION_JSON));
 
-    var response = subject.processDetectionSynchronously("det-1", new GeoJobsCreateDetection());
+    var response = subject.uploadDetectionPdf("det-1", new byte[] {1}, APPLICATION_PDF);
 
     assertEquals(BAD_REQUEST, response.getStatusCode());
     assertEquals("{\"message\":\"bad\"}", response.getBody());
@@ -362,7 +250,7 @@ class GeoJobsBridgeTest {
   @Test
   void geo_jobs_server_error_without_content_type_is_relayed_without_content_type() {
     geoJobs
-        .expect(requestTo(GEO_JOBS_BASE_URL + "/3d/3d-1"))
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1"))
         .andRespond(withStatus(INTERNAL_SERVER_ERROR));
 
     var response = subject.getThreeD("3d-1");

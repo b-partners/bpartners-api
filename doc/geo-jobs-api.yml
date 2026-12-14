@@ -1,33 +1,4 @@
 operations:
-  geoJobsDetectionSync:
-    post:
-      tags:
-        - GeoJobs
-      summary: Process a detection synchronously
-      description: |
-        Bridge to the geo-jobs service `POST /detections/{id}/sync`. Requests and responses
-        (status, body, content-type) are relayed as-is, see https://github.com/b-partners/geo-jobs.
-        The call is made with the caller's own analysis api key.
-      operationId: processGeoJobsDetectionSynchronously
-      security:
-        - BearerAuth: [ ]
-      parameters:
-        - $ref: '#/components/parameters/GeoJobsDetectionId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/GeoJobsCreateDetection'
-      responses:
-        200:
-          $ref: '#/components/responses/GeoJobsDetection'
-        400:
-          $ref: './api.yml#/components/responses/400'
-        403:
-          $ref: './api.yml#/components/responses/403'
-        500:
-          $ref: './api.yml#/components/responses/500'
   geoJobsDetection:
     get:
       tags:
@@ -132,64 +103,6 @@ operations:
       responses:
         200:
           $ref: '#/components/responses/GeoJobsDetection'
-        400:
-          $ref: './api.yml#/components/responses/400'
-        403:
-          $ref: './api.yml#/components/responses/403'
-        500:
-          $ref: './api.yml#/components/responses/500'
-  geoJobsDetectionRooferEmail:
-    post:
-      tags:
-        - GeoJobs
-      summary: Send the prospect informations of a detection by email
-      description: |
-        Bridge to the geo-jobs service `POST /detections/{id}/roofer/email`. Requests and responses
-        (status, body, content-type) are relayed as-is, see https://github.com/b-partners/geo-jobs.
-        The call is made with the caller's own analysis api key.
-      operationId: sendGeoJobsDetectionRooferEmail
-      security:
-        - BearerAuth: [ ]
-      parameters:
-        - $ref: '#/components/parameters/GeoJobsDetectionId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/GeoJobsProspect'
-      responses:
-        200:
-          $ref: '#/components/responses/GeoJobsDetection'
-        400:
-          $ref: './api.yml#/components/responses/400'
-        403:
-          $ref: './api.yml#/components/responses/403'
-        500:
-          $ref: './api.yml#/components/responses/500'
-  geoJobsThreeDSync:
-    post:
-      tags:
-        - GeoJobs
-      summary: Process a 3D request synchronously
-      description: |
-        Bridge to the geo-jobs service `POST /3d/{id}/sync`. Requests and responses
-        (status, body, content-type) are relayed as-is, see https://github.com/b-partners/geo-jobs.
-        The call is made with the caller's own analysis api key.
-      operationId: processGeoJobsThreeDSynchronously
-      security:
-        - BearerAuth: [ ]
-      parameters:
-        - $ref: '#/components/parameters/GeoJobsThreeDId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/GeoJobsThreeDRequest'
-      responses:
-        200:
-          $ref: '#/components/responses/GeoJobsThreeDResponseStatus'
         400:
           $ref: './api.yml#/components/responses/400'
         403:

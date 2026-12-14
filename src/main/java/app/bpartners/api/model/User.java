@@ -39,6 +39,7 @@ public class User implements Serializable {
   private List<Role> roles;
   private User parentUser;
   @ToString.Exclude private String apiKey;
+  private String analysisConsumerId;
   private boolean paymentMethodExists;
   @ToString.Exclude private List<UserAnalysisApiKey> analysisApiKeys;
   private String promoCodeId;

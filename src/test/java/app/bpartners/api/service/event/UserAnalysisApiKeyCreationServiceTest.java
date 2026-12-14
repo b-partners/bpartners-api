@@ -37,7 +37,7 @@ class UserAnalysisApiKeyCreationServiceTest {
   @Test
   void adds_the_created_key() {
     var user = userWith();
-    var created = UserAnalysisApiKey.builder().apiKey("new").enabled(true).build();
+    var created = UserAnalysisApiKey.builder().user(user).apiKey("new").enabled(true).build();
     when(analysisApiKeyServiceMock.getAnalysisApiKey(user)).thenReturn(created);
 
     subject.accept(new UserAnalysisApiKeyCreation(user.getId()));
@@ -51,7 +51,7 @@ class UserAnalysisApiKeyCreationServiceTest {
     var existing = UserAnalysisApiKey.builder().apiKey("same").enabled(true).build();
     var user = userWith(existing);
     when(analysisApiKeyServiceMock.getAnalysisApiKey(user))
-        .thenReturn(UserAnalysisApiKey.builder().apiKey("same").enabled(true).build());
+        .thenReturn(UserAnalysisApiKey.builder().user(user).apiKey("same").enabled(true).build());
 
     subject.accept(new UserAnalysisApiKeyCreation(user.getId()));
 

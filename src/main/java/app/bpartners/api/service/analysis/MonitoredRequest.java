@@ -3,7 +3,7 @@ package app.bpartners.api.service.analysis;
 import java.time.Instant;
 
 /** A 2D detection or a 3D model performed for a consumer, as the analysis API monitored it. */
-public record MonitoredDetection(
+public record MonitoredRequest(
     String id,
     String consumerId,
     Type type,

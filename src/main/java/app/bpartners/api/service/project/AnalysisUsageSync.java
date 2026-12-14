@@ -11,7 +11,7 @@ import app.bpartners.api.model.project.AnalysisProjectDescription;
 import app.bpartners.api.repository.UserAnalysisApiKeyRepository;
 import app.bpartners.api.repository.UserRepository;
 import app.bpartners.api.service.analysis.AnalysisMonitoringApi;
-import app.bpartners.api.service.analysis.MonitoredDetection;
+import app.bpartners.api.service.analysis.MonitoredRequest;
 import app.bpartners.api.service.detection.DetectionTrackingService;
 import java.time.Duration;
 import java.util.List;
@@ -62,11 +62,11 @@ public class AnalysisUsageSync {
           .filter(UserAnalysisApiKey::isEnabled)
           .forEach(key -> sync(userId, key));
     } catch (RestClientException e) {
-      log.warn("Unable to read the detections monitored by analysis for User(id={})", userId, e);
+      log.warn("Unable to read the requests monitored by analysis for User(id={})", userId, e);
     }
   }
 
-  public void register(String userId, MonitoredDetection detection) {
+  public void register(String userId, MonitoredRequest detection) {
     switch (detection.type()) {
       case DETECTION_2D -> registerAnalysis2d(userId, detection);
       case MODEL_3D -> registerModel3d(userId, detection);
@@ -84,7 +84,7 @@ public class AnalysisUsageSync {
     }
   }
 
-  private void registerAnalysis2d(String userId, MonitoredDetection detection) {
+  private void registerAnalysis2d(String userId, MonitoredRequest detection) {
     detectionTrackingService.computeTrackingWithUserActivity(
         List.of(
             new DetectionTracking(
@@ -99,7 +99,7 @@ public class AnalysisUsageSync {
                 detection.externalReference())));
   }
 
-  private void registerModel3d(String userId, MonitoredDetection detection) {
+  private void registerModel3d(String userId, MonitoredRequest detection) {
     var address = detection.address();
     analysisProjectService.register(
         userId,

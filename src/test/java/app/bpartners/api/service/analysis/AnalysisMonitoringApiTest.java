@@ -27,7 +27,7 @@ class AnalysisMonitoringApiTest {
     analysis
         .expect(
             requestTo(
-                BASE_URL + "/v1/monitored-detections?from=2026-12-01T00:00:00Z&page=2&pageSize=10"))
+                BASE_URL + "/v1/monitored-requests?from=2026-12-01T00:00:00Z&page=2&pageSize=10"))
         .andExpect(method(GET))
         .andExpect(header("x-api-key", "user-key"))
         .andRespond(
@@ -40,10 +40,10 @@ class AnalysisMonitoringApiTest {
 
     assertEquals(
         List.of(
-            new MonitoredDetection(
+            new MonitoredRequest(
                 "d1",
                 "c1",
-                MonitoredDetection.Type.MODEL_3D,
+                MonitoredRequest.Type.MODEL_3D,
                 "v1:abc",
                 null,
                 "1 rue de Paris",

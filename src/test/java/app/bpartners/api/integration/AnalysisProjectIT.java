@@ -35,7 +35,7 @@ import app.bpartners.api.repository.jpa.CreditTransactionRepository;
 import app.bpartners.api.repository.jpa.DetectionTrackingJpaRepository;
 import app.bpartners.api.repository.jpa.UserSubscriptionEligibleJpaRepository;
 import app.bpartners.api.service.activity.UserActivityService;
-import app.bpartners.api.service.analysis.MonitoredDetection;
+import app.bpartners.api.service.analysis.MonitoredRequest;
 import app.bpartners.api.service.credit.CreditService;
 import app.bpartners.api.service.project.AnalysisUsageSync;
 import java.util.List;
@@ -251,7 +251,7 @@ class AnalysisProjectIT extends MockedThirdParties {
     analysisUsageSync.register(
         JOE_DOE_ID,
         monitored(
-            MonitoredDetection.Type.DETECTION_2D,
+            MonitoredRequest.Type.DETECTION_2D,
             projectKey,
             null,
             "detection-" + token,
@@ -300,7 +300,7 @@ class AnalysisProjectIT extends MockedThirdParties {
     analysisUsageSync.register(
         JOE_DOE_ID,
         monitored(
-            MonitoredDetection.Type.DETECTION_2D,
+            MonitoredRequest.Type.DETECTION_2D,
             projectKey,
             externalReference,
             detectionIdentifier,
@@ -313,7 +313,7 @@ class AnalysisProjectIT extends MockedThirdParties {
     analysisUsageSync.register(
         JOE_DOE_ID,
         monitored(
-            MonitoredDetection.Type.MODEL_3D,
+            MonitoredRequest.Type.MODEL_3D,
             projectKey,
             externalReference,
             randomUUID().toString(),
@@ -323,14 +323,14 @@ class AnalysisProjectIT extends MockedThirdParties {
         .getAnalysisProject(JOE_DOE_ID, projectKey, externalReference);
   }
 
-  private MonitoredDetection monitored(
-      MonitoredDetection.Type type,
+  private MonitoredRequest monitored(
+      MonitoredRequest.Type type,
       String projectKey,
       String externalReference,
       String id,
       String address,
       String zone) {
-    return new MonitoredDetection(
+    return new MonitoredRequest(
         id, randomUUID().toString(), type, projectKey, externalReference, address, zone, now());
   }
 
@@ -338,7 +338,7 @@ class AnalysisProjectIT extends MockedThirdParties {
     analysisUsageSync.register(
         JOE_DOE_ID,
         monitored(
-            MonitoredDetection.Type.DETECTION_2D,
+            MonitoredRequest.Type.DETECTION_2D,
             projectKey,
             null,
             detectionIdentifier,

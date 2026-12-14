@@ -20,7 +20,7 @@ import org.springframework.web.util.UriComponentsBuilder;
  */
 @Component
 public class AnalysisMonitoringApi {
-  private static final ParameterizedTypeReference<List<MonitoredDetection>> DETECTIONS =
+  private static final ParameterizedTypeReference<List<MonitoredRequest>> DETECTIONS =
       new ParameterizedTypeReference<>() {};
 
   private final RestTemplate restTemplate;
@@ -33,10 +33,10 @@ public class AnalysisMonitoringApi {
   }
 
   /** A page, from 1, of the detections of the key owner since a datetime, newest first. */
-  public List<MonitoredDetection> findAll(String apiKey, Instant from, int page, int pageSize) {
+  public List<MonitoredRequest> findAll(String apiKey, Instant from, int page, int pageSize) {
     var uri =
         UriComponentsBuilder.fromUriString(analysisBaseUrl)
-            .pathSegment("v1", "monitored-detections")
+            .pathSegment("v1", "monitored-requests")
             .queryParam("from", from)
             .queryParam("page", page)
             .queryParam("pageSize", pageSize)

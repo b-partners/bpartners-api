@@ -20,7 +20,7 @@ import app.bpartners.api.model.project.AnalysisProjectDescription;
 import app.bpartners.api.repository.UserAnalysisApiKeyRepository;
 import app.bpartners.api.repository.UserRepository;
 import app.bpartners.api.service.analysis.AnalysisMonitoringApi;
-import app.bpartners.api.service.analysis.MonitoredDetection;
+import app.bpartners.api.service.analysis.MonitoredRequest;
 import app.bpartners.api.service.detection.DetectionTrackingService;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -58,8 +58,8 @@ class AnalysisUsageSyncTest {
     when(analysisApiKeyRepository.getAllByUserId(userId)).thenReturn(List.of(key));
   }
 
-  private MonitoredDetection detection(MonitoredDetection.Type type, String projectKey) {
-    return new MonitoredDetection(
+  private MonitoredRequest detection(MonitoredRequest.Type type, String projectKey) {
+    return new MonitoredRequest(
         randomUUID().toString(),
         randomUUID().toString(),
         type,
@@ -70,7 +70,7 @@ class AnalysisUsageSyncTest {
         Instant.now());
   }
 
-  private void monitored(List<MonitoredDetection> detections) {
+  private void monitored(List<MonitoredRequest> detections) {
     when(monitoringApi.findAll(eq("the-key"), any(), eq(1), anyInt())).thenReturn(detections);
   }
 
@@ -79,7 +79,7 @@ class AnalysisUsageSyncTest {
     var user = mock(User.class);
     when(userRepository.getById(userId)).thenReturn(user);
     keysOfUser(key(true));
-    var detection = detection(MonitoredDetection.Type.DETECTION_2D, "v1:abc");
+    var detection = detection(MonitoredRequest.Type.DETECTION_2D, "v1:abc");
     monitored(List.of(detection));
 
     subject.sync(userId);
@@ -99,7 +99,7 @@ class AnalysisUsageSyncTest {
   @Test
   void a_monitored_3d_model_registers_its_3d_step_under_the_same_project_key() {
     keysOfUser(key(true));
-    monitored(List.of(detection(MonitoredDetection.Type.MODEL_3D, "v1:abc")));
+    monitored(List.of(detection(MonitoredRequest.Type.MODEL_3D, "v1:abc")));
 
     subject.sync(userId);
 
@@ -128,7 +128,7 @@ class AnalysisUsageSyncTest {
     var fullPage =
         new ArrayList<>(
             IntStream.range(0, 500)
-                .mapToObj(i -> detection(MonitoredDetection.Type.MODEL_3D, "k" + i))
+                .mapToObj(i -> detection(MonitoredRequest.Type.MODEL_3D, "k" + i))
                 .toList());
     when(monitoringApi.findAll(eq("the-key"), any(), eq(1), eq(500))).thenReturn(fullPage);
     when(monitoringApi.findAll(eq("the-key"), any(), eq(2), eq(500))).thenReturn(List.of());

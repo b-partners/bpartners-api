@@ -1,151 +1,133 @@
 package app.bpartners.api.service.user.analysis;
 
 import static java.util.UUID.randomUUID;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.http.HttpMethod.DELETE;
+import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpMethod.PUT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.NO_CONTENT;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.exception.ApiException;
-import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
 class AnalysisApiKeyApiTest {
-  public static final String ANALYSIS_API_BASE_URL = "http://geo-jobs.local";
-  public static final String API_KEY_OPERATION_PATH = "/api/keys";
-  public static final String ANALYSIS_ADMIN_KEY = "admin-key";
+  private static final String BASE_URL = "http://analysis.local";
+  private static final String ADMIN_KEY = "admin-key";
 
-  RestTemplate restTemplate = mock();
-  AnalysisApiKeyApi subject =
-      new AnalysisApiKeyApi(ANALYSIS_API_BASE_URL, ANALYSIS_ADMIN_KEY, restTemplate);
-
-  @Test
-  void requestAnalysisApiKeys_sends_post_request_with_expected_body() throws Exception {
-    var user = User.builder().email("john@doe.com").apiKey(randomUUID().toString()).build();
-    when(restTemplate.exchange(
-            eq(ANALYSIS_API_BASE_URL + API_KEY_OPERATION_PATH),
-            eq(HttpMethod.POST),
-            any(HttpEntity.class),
-            any(ParameterizedTypeReference.class)))
-        .thenReturn(ResponseEntity.ok(List.of(new CreatedAnalysisApiKey("key", null))));
-
-    var response = subject.createAnalysisApiKeys(user);
-
-    assertFalse(response.isEmpty());
-    verify(restTemplate)
-        .exchange(
-            eq(ANALYSIS_API_BASE_URL + API_KEY_OPERATION_PATH),
-            eq(HttpMethod.POST),
-            argThat(
-                request -> {
-                  var headers = request.getHeaders();
-                  return ANALYSIS_ADMIN_KEY.equals(headers.getFirst("x-api-key"));
-                }),
-            any(ParameterizedTypeReference.class));
-  }
+  RestTemplate restTemplate = new RestTemplate();
+  MockRestServiceServer analysis = MockRestServiceServer.bindTo(restTemplate).build();
+  AnalysisApiKeyApi subject = new AnalysisApiKeyApi(BASE_URL + "/", ADMIN_KEY, restTemplate);
 
   @Test
-  void requestAnalysisApiKeys_sends_user_dashboard_api_key() throws Exception {
-    var dashboardApiKey = randomUUID().toString();
-    var user = User.builder().email("john@doe.com").apiKey(dashboardApiKey).build();
-    when(restTemplate.exchange(
-            eq(ANALYSIS_API_BASE_URL + API_KEY_OPERATION_PATH),
-            eq(HttpMethod.POST),
-            any(HttpEntity.class),
-            any(ParameterizedTypeReference.class)))
-        .thenReturn(ResponseEntity.ok(List.of(new CreatedAnalysisApiKey("key", null))));
-    var requestCaptor = ArgumentCaptor.forClass(HttpEntity.class);
-
-    subject.createAnalysisApiKeys(user);
-
-    verify(restTemplate)
-        .exchange(
-            eq(ANALYSIS_API_BASE_URL + API_KEY_OPERATION_PATH),
-            eq(HttpMethod.POST),
-            requestCaptor.capture(),
-            any(ParameterizedTypeReference.class));
-    var sentKeyCreations = (List<AnalysisApiKeyCreation>) requestCaptor.getValue().getBody();
-    assertEquals(1, sentKeyCreations.size());
-    assertEquals(dashboardApiKey, sentKeyCreations.getFirst().dashboardApiKey());
-    assertEquals(user.getEmail(), sentKeyCreations.getFirst().consumerEmail());
-  }
-
-  @Test
-  void requestAnalysisApiKeys_throws_when_user_has_no_dashboard_api_key() {
+  void the_user_becomes_a_consumer_of_analysis_then_gets_a_key() {
     var userId = randomUUID().toString();
-    var user = User.builder().id(userId).email("john@doe.com").apiKey(null).build();
+    var user =
+        User.builder().id(userId).firstName("John").lastName("Doe").email("john@doe.com").build();
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId))
+        .andExpect(method(PUT))
+        .andExpect(header("x-api-key", ADMIN_KEY))
+        .andExpect(jsonPath("$.name").value("John Doe"))
+        .andExpect(jsonPath("$.email").value("john@doe.com"))
+        .andExpect(jsonPath("$.role").value("USER"))
+        .andRespond(withSuccess("{\"id\":\"" + userId + "\"}", APPLICATION_JSON));
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId + "/api-keys"))
+        .andExpect(method(POST))
+        .andExpect(header("x-api-key", ADMIN_KEY))
+        .andRespond(withSuccess("{\"id\":\"k1\",\"key\":\"user-key\"}", APPLICATION_JSON));
 
-    var actualException =
-        assertThrows(ApiException.class, () -> subject.createAnalysisApiKeys(user));
+    var created = subject.createAnalysisApiKeys(user);
 
-    assertEquals(
-        "User(id=" + userId + ") has no dashboard api key to associate to its analysis api key",
-        actualException.getMessage());
-    verifyNoInteractions(restTemplate);
+    assertEquals("user-key", created.getFirst().getKey());
+    analysis.verify();
   }
 
   @Test
-  void requestAnalysisApiKeyRevocation_sends_delete_request_with_expected_body() throws Exception {
-    String apiKeyToRevoke = "key-to-revoke";
-    when(restTemplate.exchange(
-            eq(ANALYSIS_API_BASE_URL + API_KEY_OPERATION_PATH),
-            eq(HttpMethod.DELETE),
-            any(HttpEntity.class),
-            any(ParameterizedTypeReference.class)))
-        .thenReturn(ResponseEntity.ok(mock(RevokedAnalysisApiKey.class)));
+  void a_missing_key_in_the_answer_is_a_server_exception() {
+    var userId = randomUUID().toString();
+    var user =
+        User.builder().id(userId).firstName("John").lastName("Doe").email("john@doe.com").build();
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId))
+        .andRespond(withSuccess("{}", APPLICATION_JSON));
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId + "/api-keys"))
+        .andRespond(withSuccess("{}", APPLICATION_JSON));
 
-    var response = subject.requestAnalysisApiKeyRevocation(apiKeyToRevoke);
-
-    assertNotNull(response);
-    verify(restTemplate)
-        .exchange(
-            eq(ANALYSIS_API_BASE_URL + API_KEY_OPERATION_PATH),
-            eq(HttpMethod.DELETE),
-            argThat(
-                request -> {
-                  var headers = request.getHeaders();
-                  var body = (AnalysisApiKeyRevocation) request.getBody();
-                  return ANALYSIS_ADMIN_KEY.equals(headers.getFirst("x-api-key"))
-                      && apiKeyToRevoke.equals(body.keyValue());
-                }),
-            any(ParameterizedTypeReference.class));
+    assertThrows(ApiException.class, () -> subject.createAnalysisApiKeys(user));
   }
 
   @Test
-  void key_accepted_by_geo_jobs_is_recognized() {
-    when(restTemplate.exchange(
-            eq(ANALYSIS_API_BASE_URL + "/usage"),
-            eq(HttpMethod.GET),
-            any(HttpEntity.class),
-            eq(String.class)))
-        .thenReturn(ResponseEntity.ok("{}"));
+  void the_key_of_a_consumer_is_revoked_by_its_id() {
+    var userId = randomUUID().toString();
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId + "/api-keys"))
+        .andExpect(method(GET))
+        .andExpect(header("x-api-key", ADMIN_KEY))
+        .andRespond(
+            withSuccess(
+                "[{\"id\":\"k0\",\"key\":\"other\"},{\"id\":\"k1\",\"key\":\"key-to-revoke\"}]",
+                APPLICATION_JSON));
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId + "/api-keys/k1"))
+        .andExpect(method(DELETE))
+        .andExpect(header("x-api-key", ADMIN_KEY))
+        .andRespond(withStatus(NO_CONTENT));
+
+    var revoked = subject.requestAnalysisApiKeyRevocation(userId, "key-to-revoke");
+
+    assertEquals("key-to-revoke", revoked.keyValue());
+    analysis.verify();
+  }
+
+  @Test
+  void an_unknown_key_cannot_be_revoked() {
+    var userId = randomUUID().toString();
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId + "/api-keys"))
+        .andRespond(withSuccess("[{\"id\":\"k0\",\"key\":\"other\"}]", APPLICATION_JSON));
+
+    assertThrows(ApiException.class, () -> subject.requestAnalysisApiKeyRevocation(userId, "nope"));
+  }
+
+  @Test
+  void key_accepted_by_analysis_is_recognized() {
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/whoami"))
+        .andExpect(method(GET))
+        .andExpect(header("x-api-key", "key"))
+        .andRespond(withSuccess("{}", APPLICATION_JSON));
 
     assertTrue(subject.isRecognized("key"));
   }
 
   @Test
   void key_rejected_with_403_is_not_recognized() {
-    when(restTemplate.exchange(
-            any(String.class), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
-        .thenThrow(new HttpClientErrorException(HttpStatus.FORBIDDEN));
+    analysis.expect(requestTo(BASE_URL + "/v1/whoami")).andRespond(withStatus(FORBIDDEN));
 
     assertFalse(subject.isRecognized("key"));
   }
 
   @Test
-  void other_client_error_still_means_key_was_authenticated() {
-    when(restTemplate.exchange(
-            any(String.class), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
-        .thenThrow(new HttpClientErrorException(HttpStatus.BAD_REQUEST));
+  void other_client_errors_do_not_make_the_key_unrecognized() {
+    analysis.expect(requestTo(BASE_URL + "/v1/whoami")).andRespond(withStatus(NOT_FOUND));
 
     assertTrue(subject.isRecognized("key"));
   }

@@ -23,11 +23,12 @@ class UserAnalysisApiKeyServiceTest {
 
   @Test
   void successfully_revoke_analysis_api_key() {
+    var user = User.builder().id(randomUUID().toString()).build();
     String apiKeyStr = "apikey-to-revoke";
     UserAnalysisApiKey apiKey =
-        UserAnalysisApiKey.builder().apiKey(apiKeyStr).enabled(true).build();
+        UserAnalysisApiKey.builder().user(user).apiKey(apiKeyStr).enabled(true).build();
     RevokedAnalysisApiKey revokedAnalysisApiKey = new RevokedAnalysisApiKey(apiKeyStr, now());
-    when(analysisApiKeyApi.requestAnalysisApiKeyRevocation(apiKeyStr))
+    when(analysisApiKeyApi.requestAnalysisApiKeyRevocation(user.getId(), apiKeyStr))
         .thenReturn(revokedAnalysisApiKey);
     when(userAnalysisApiKeyRepositoryMock.save(any())).thenAnswer(i -> i.getArgument(0));
 
@@ -41,9 +42,10 @@ class UserAnalysisApiKeyServiceTest {
 
   @Test
   void throw_exception_when_revocation_api_fails() {
+    var user = User.builder().id(randomUUID().toString()).build();
     String apiKeyStr = "apikey-to-revoke";
-    UserAnalysisApiKey apiKey = UserAnalysisApiKey.builder().apiKey(apiKeyStr).build();
-    when(analysisApiKeyApi.requestAnalysisApiKeyRevocation(apiKeyStr))
+    UserAnalysisApiKey apiKey = UserAnalysisApiKey.builder().user(user).apiKey(apiKeyStr).build();
+    when(analysisApiKeyApi.requestAnalysisApiKeyRevocation(user.getId(), apiKeyStr))
         .thenThrow(
             new RuntimeException(
                 "API exception occurred while attempting to revoke analysis api key "

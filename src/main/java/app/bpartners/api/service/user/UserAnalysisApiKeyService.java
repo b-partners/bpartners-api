@@ -26,7 +26,8 @@ public class UserAnalysisApiKeyService {
   public UserAnalysisApiKey revokeAnalysisApiKey(UserAnalysisApiKey apiKeyToRevoke) {
     String apiKeyToRevokeValue = apiKeyToRevoke.getApiKey();
     RevokedAnalysisApiKey revokedAnalysisApiKey =
-        analysisApiKeyApi.requestAnalysisApiKeyRevocation(apiKeyToRevokeValue);
+        analysisApiKeyApi.requestAnalysisApiKeyRevocation(
+            apiKeyToRevoke.getUser().getId(), apiKeyToRevokeValue);
 
     apiKeyToRevoke.setEnabled(false);
     apiKeyToRevoke.setExpirationDatetime(revokedAnalysisApiKey.revokedAt());

@@ -19,9 +19,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
-import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationObjectType;
-import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationType;
-import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.geojobs.GeoJobsBridge;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
@@ -174,15 +171,5 @@ class GeoJobsControllerTest {
 
   private static ResponseEntity<String> relayedJson() {
     return ResponseEntity.ok().contentType(APPLICATION_JSON).body(RELAYED_JSON);
-  }
-
-  private static boolean isTheSentThreeDRequest(GeoJobsThreeDRequest request) {
-    var feature = request.getDelimitations().get(0);
-    return request.getDelimitationObjectType()
-            == GeoJobsDelimitationObjectType.fromValue("BUILDING_ROOF")
-        && request.getDelimitationType() == GeoJobsDelimitationType.USER_DEFINED_DELIMITATION
-        && "Polygon".equals(feature.getGeometry().getType().getValue())
-        && "f1".equals(feature.getProperties().getId())
-        && feature.getProperties().getZoom() == 20;
   }
 }

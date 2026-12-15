@@ -80,11 +80,14 @@ public class AnalysisApiKeyCheckTriggeredService implements Consumer<AnalysisApi
     for (var key : enabledKeys) {
       if (analysisApiKeyApi.isRecognized(key.getApiKey())) {
         log.info(
-            PREFIX + "User(id={}) analysis key(id={}) is known by analysis", userId, key.getId());
+            PREFIX + "User(id={}) analysis key(id={}) is known by the analysis api",
+            userId,
+            key.getId());
       } else {
         repairNeeded = true;
         log.error(
-            FAILURE_PREFIX + "User(id={}) analysis key(id={}) is NOT recognized by analysis",
+            FAILURE_PREFIX
+                + "User(id={}) analysis key(id={}) is NOT recognized by the analysis api",
             userId,
             key.getId());
       }

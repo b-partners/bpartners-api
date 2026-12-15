@@ -87,7 +87,7 @@ public class AnalysisApiKeyCheckTriggeredService implements Consumer<AnalysisApi
         repairNeeded = true;
         log.error(
             FAILURE_PREFIX
-                + "User(id={}) analysis key(id={}) is NOT recognized by the analysis api",
+                + "User(id={}) analysis key(id={}) is not recognized by the analysis api",
             userId,
             key.getId());
       }

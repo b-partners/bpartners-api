@@ -20,9 +20,11 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import app.bpartners.api.endpoint.RestTemplateConf;
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.exception.ApiException;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
@@ -30,7 +32,7 @@ class AnalysisApiKeyApiTest {
   private static final String BASE_URL = "http://analysis.local";
   private static final String ADMIN_KEY = "admin-key";
 
-  RestTemplate restTemplate = new RestTemplate();
+  RestTemplate restTemplate = new RestTemplateConf().restTemplate(new RestTemplateBuilder());
   MockRestServiceServer analysis = MockRestServiceServer.bindTo(restTemplate).build();
   AnalysisApiKeyApi subject = new AnalysisApiKeyApi(BASE_URL + "/", ADMIN_KEY, restTemplate);
 
@@ -142,6 +144,15 @@ class AnalysisApiKeyApiTest {
     analysis.expect(requestTo(BASE_URL + "/v1/whoami")).andRespond(withStatus(FORBIDDEN));
 
     assertFalse(subject.isRecognized("key"));
+  }
+
+  @Test
+  void server_errors_are_not_an_answer_about_the_key() {
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/whoami"))
+        .andRespond(withStatus(org.springframework.http.HttpStatus.BAD_GATEWAY));
+
+    assertThrows(ApiException.class, () -> subject.isRecognized("key"));
   }
 
   @Test

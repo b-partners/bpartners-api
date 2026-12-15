@@ -1,5 +1,6 @@
 package app.bpartners.api.service.project;
 
+import static app.bpartners.api.model.exception.ApiException.ExceptionType.SERVER_EXCEPTION;
 import static app.bpartners.api.model.project.AnalysisProjectStep.MODEL_3D;
 import static java.util.UUID.randomUUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,6 +17,7 @@ import static org.mockito.Mockito.when;
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.UserAnalysisApiKey;
 import app.bpartners.api.model.detection.DetectionTracking;
+import app.bpartners.api.model.exception.ApiException;
 import app.bpartners.api.model.project.AnalysisProjectDescription;
 import app.bpartners.api.repository.UserAnalysisApiKeyRepository;
 import app.bpartners.api.repository.UserRepository;
@@ -137,6 +139,18 @@ class AnalysisUsageSyncTest {
 
     verify(monitoringApi, times(2)).findAll(eq("the-key"), any(), anyInt(), eq(500));
     verify(monitoringApi, never()).findAll(eq("the-key"), any(), eq(3), anyInt());
+  }
+
+  @Test
+  void a_key_rejected_by_analysis_does_not_fail_the_sync() {
+    keysOfUser(key(true));
+    when(monitoringApi.findAll(eq("the-key"), any(), anyInt(), anyInt()))
+        .thenThrow(
+            new ApiException(SERVER_EXCEPTION, "client exception with status 403 FORBIDDEN"));
+
+    subject.sync(userId);
+
+    verifyNoInteractions(detectionTrackingService, analysisProjectService);
   }
 
   @Test

@@ -9,7 +9,6 @@ import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.geojobs.GeoJobsBridge;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,7 +39,7 @@ public class GeoJobsController {
   @PostMapping("/geo-jobs/detections/{id}/notifications")
   public ResponseEntity<String> sendGeoJobsDetectionNotifications(
       @PathVariable("id") String detectionId, @RequestBody GeoJobsProspect prospect) {
-    return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+    return geoJobsBridge.sendDetectionNotifications(detectionId, prospect);
   }
 
   @GetMapping("/geo-jobs/detections/{id}")

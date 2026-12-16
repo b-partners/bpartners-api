@@ -76,6 +76,12 @@ public class GeoJobsBridge {
     return callGeoJobs(POST, uriOf(DETECTIONS, detectionId, "pdf"), rawRequest(pdf, pdfType));
   }
 
+  public ResponseEntity<String> sendDetectionNotifications(
+      String detectionId, GeoJobsProspect prospect) {
+    return callGeoJobs(
+        POST, uriOf(DETECTIONS, detectionId, "notifications"), jsonRequest(prospect));
+  }
+
   public ResponseEntity<String> sendDetectionRooferEmail(
       String detectionId, GeoJobsProspect prospect) {
     return callGeoJobs(

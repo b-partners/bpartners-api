@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
+import static org.springframework.http.HttpStatus.ACCEPTED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
@@ -166,6 +167,34 @@ class GeoJobsBridgeTest {
     var response = subject.uploadDetectionPdf("det-1", pdf, APPLICATION_PDF);
 
     assertEquals(DETECTION_JSON, response.getBody());
+    geoJobs.verify();
+  }
+
+  @Test
+  void sendDetectionNotifications_posts_prospect_json_and_relays_accepted() {
+    geoJobs
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1/notifications"))
+        .andExpect(method(POST))
+        .andExpect(header("x-api-key", USER_API_KEY))
+        .andExpect(
+            content()
+                .json(
+                    "{\"email\":\"jane.doe@example.com\",\"firstName\":\"Jane\","
+                        + "\"lastName\":\"Doe\",\"phone\":\"+33612345678\","
+                        + "\"address\":\"12 rue de la Paix, 75002 Paris\"}"))
+        .andRespond(withStatus(ACCEPTED));
+
+    var response =
+        subject.sendDetectionNotifications(
+            "det-1",
+            new GeoJobsProspect()
+                .email("jane.doe@example.com")
+                .firstName("Jane")
+                .lastName("Doe")
+                .phone("+33612345678")
+                .address("12 rue de la Paix, 75002 Paris"));
+
+    assertEquals(ACCEPTED, response.getStatusCode());
     geoJobs.verify();
   }
 

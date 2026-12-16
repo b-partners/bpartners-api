@@ -201,8 +201,10 @@ operations:
         - GeoJobs
       summary: Send the prospect informations of a detection by notification
       description: |
-        Replaces `POST /geo-jobs/detections/{id}/roofer/email`. Not implemented yet by the
-        analysis api, answers 501 until then.
+        Bridge to the analysis api `POST /v1/detections/{id}/notifications`, which replaces
+        `POST /geo-jobs/detections/{id}/roofer/email`. Requests and responses
+        (status, body, content-type) are relayed as-is.
+        The call is made with the caller's own analysis api key.
       operationId: sendGeoJobsDetectionNotifications
       security:
         - BearerAuth: [ ]
@@ -215,16 +217,14 @@ operations:
             schema:
               $ref: '#/components/schemas/GeoJobsProspect'
       responses:
-        200:
-          $ref: '#/components/responses/GeoJobsDetection'
+        202:
+          description: Notification accepted
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-        501:
-          description: Not implemented yet
   geoJobsThreeDSync:
     post:
       tags:

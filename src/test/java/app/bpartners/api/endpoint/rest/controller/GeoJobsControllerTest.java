@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -82,15 +81,30 @@ class GeoJobsControllerTest {
   }
 
   @Test
-  void post_detection_notifications_is_not_implemented_yet() throws Exception {
+  void post_detection_notifications_binds_id_and_prospect_and_relays_accepted() throws Exception {
+    when(geoJobsBridge.sendDetectionNotifications(any(), any()))
+        .thenReturn(ResponseEntity.accepted().build());
+
     mockMvc
         .perform(
             post("/geo-jobs/detections/det-1/notifications")
                 .contentType(APPLICATION_JSON)
-                .content("{\"email\":\"a@b.c\",\"firstName\":\"Jo\"}"))
-        .andExpect(status().isNotImplemented());
+                .content(
+                    "{\"email\":\"jane.doe@example.com\",\"firstName\":\"Jane\","
+                        + "\"lastName\":\"Doe\",\"phone\":\"+33612345678\","
+                        + "\"address\":\"12 rue de la Paix, 75002 Paris\"}"))
+        .andExpect(status().isAccepted());
 
-    verifyNoInteractions(geoJobsBridge);
+    verify(geoJobsBridge)
+        .sendDetectionNotifications(
+            eq("det-1"),
+            argThat(
+                (GeoJobsProspect prospect) ->
+                    "jane.doe@example.com".equals(prospect.getEmail())
+                        && "Jane".equals(prospect.getFirstName())
+                        && "Doe".equals(prospect.getLastName())
+                        && "+33612345678".equals(prospect.getPhone())
+                        && "12 rue de la Paix, 75002 Paris".equals(prospect.getAddress())));
   }
 
   @Test

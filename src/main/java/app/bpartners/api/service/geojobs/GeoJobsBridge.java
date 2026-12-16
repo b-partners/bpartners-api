@@ -47,6 +47,11 @@ public class GeoJobsBridge {
     this.downstreamRelay = downstreamRelay;
   }
 
+  public ResponseEntity<String> processDetection(
+      String detectionId, GeoJobsCreateDetection detection) {
+    return callGeoJobs(POST, uriOf(DETECTIONS, detectionId), jsonRequest(detection));
+  }
+
   public ResponseEntity<String> processDetectionSynchronously(
       String detectionId, GeoJobsCreateDetection detection) {
     return callGeoJobs(POST, uriOf(DETECTIONS, detectionId, "sync"), jsonRequest(detection));

@@ -29,6 +29,34 @@ operations:
         500:
           $ref: './api.yml#/components/responses/500'
   geoJobsDetection:
+    post:
+      tags:
+        - GeoJobs
+      summary: Process a detection
+      description: |
+        Bridge to the analysis api `POST /v1/detections/{id}`. Requests and responses
+        (status, body, content-type) are relayed as-is.
+        The call is made with the caller's own analysis api key.
+      operationId: processGeoJobsDetection
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - $ref: '#/components/parameters/GeoJobsDetectionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeoJobsCreateDetection'
+      responses:
+        200:
+          $ref: '#/components/responses/GeoJobsDetection'
+        400:
+          $ref: './api.yml#/components/responses/400'
+        403:
+          $ref: './api.yml#/components/responses/403'
+        500:
+          $ref: './api.yml#/components/responses/500'
     get:
       tags:
         - GeoJobs
@@ -167,6 +195,36 @@ operations:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
+  geoJobsDetectionNotifications:
+    post:
+      tags:
+        - GeoJobs
+      summary: Send the prospect informations of a detection by notification
+      description: |
+        Replaces `POST /geo-jobs/detections/{id}/roofer/email`. Not implemented yet by the
+        analysis api, answers 501 until then.
+      operationId: sendGeoJobsDetectionNotifications
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - $ref: '#/components/parameters/GeoJobsDetectionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeoJobsProspect'
+      responses:
+        200:
+          $ref: '#/components/responses/GeoJobsDetection'
+        400:
+          $ref: './api.yml#/components/responses/400'
+        403:
+          $ref: './api.yml#/components/responses/403'
+        500:
+          $ref: './api.yml#/components/responses/500'
+        501:
+          description: Not implemented yet
   geoJobsThreeDSync:
     post:
       tags:

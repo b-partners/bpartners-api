@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -57,6 +58,39 @@ class GeoJobsControllerTest {
                 (GeoJobsCreateDetection detection) ->
                     "a@b.c".equals(detection.getEmailReceiver())
                         && "zone".equals(detection.getZoneName())));
+  }
+
+  @Test
+  void post_detection_binds_id_and_body_and_relays_response() throws Exception {
+    when(geoJobsBridge.processDetection(any(), any())).thenReturn(relayedJson());
+
+    mockMvc
+        .perform(
+            post("/geo-jobs/detections/det-1")
+                .contentType(APPLICATION_JSON)
+                .content("{\"emailReceiver\":\"a@b.c\",\"zoneName\":\"zone\"}"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(RELAYED_JSON));
+
+    verify(geoJobsBridge)
+        .processDetection(
+            eq("det-1"),
+            argThat(
+                (GeoJobsCreateDetection detection) ->
+                    "a@b.c".equals(detection.getEmailReceiver())
+                        && "zone".equals(detection.getZoneName())));
+  }
+
+  @Test
+  void post_detection_notifications_is_not_implemented_yet() throws Exception {
+    mockMvc
+        .perform(
+            post("/geo-jobs/detections/det-1/notifications")
+                .contentType(APPLICATION_JSON)
+                .content("{\"email\":\"a@b.c\",\"firstName\":\"Jo\"}"))
+        .andExpect(status().isNotImplemented());
+
+    verifyNoInteractions(geoJobsBridge);
   }
 
   @Test

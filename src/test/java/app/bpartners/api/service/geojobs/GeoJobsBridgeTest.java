@@ -49,6 +49,23 @@ class GeoJobsBridgeTest {
   }
 
   @Test
+  void processDetection_posts_json_body_with_user_key() {
+    geoJobs
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1"))
+        .andExpect(method(POST))
+        .andExpect(header("x-api-key", USER_API_KEY))
+        .andExpect(content().json("{\"emailReceiver\":\"a@b.c\",\"zoneName\":\"zone\"}"))
+        .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
+
+    var response =
+        subject.processDetection(
+            "det-1", new GeoJobsCreateDetection().emailReceiver("a@b.c").zoneName("zone"));
+
+    assertEquals(DETECTION_JSON, response.getBody());
+    geoJobs.verify();
+  }
+
+  @Test
   void processDetectionSynchronously_posts_json_body_with_user_key_and_encoded_id() {
     geoJobs
         .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det%201/sync"))

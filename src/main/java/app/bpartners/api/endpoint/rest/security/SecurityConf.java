@@ -859,6 +859,10 @@ public class SecurityConf {
                     .authenticated()
                     .requestMatchers(POST, "/geo-jobs/detections/*/sync")
                     .authenticated()
+                    .requestMatchers(POST, "/geo-jobs/detections/*")
+                    .authenticated()
+                    .requestMatchers(POST, "/geo-jobs/detections/*/notifications")
+                    .authenticated()
                     .requestMatchers(GET, "/geo-jobs/detections/*")
                     .authenticated()
                     .requestMatchers(PUT, "/geo-jobs/detections/*/roofs/properties")
@@ -908,6 +912,8 @@ public class SecurityConf {
         new AntPathRequestMatcher("/geodata/lidar/caching/*", PUT.name()),
         new AntPathRequestMatcher("/geoserver/wms"),
         new AntPathRequestMatcher("/geo-jobs/detections/*/sync", POST.name()),
+        new AntPathRequestMatcher("/geo-jobs/detections/*", POST.name()),
+        new AntPathRequestMatcher("/geo-jobs/detections/*/notifications", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*", GET.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*/roofs/properties", PUT.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*/image", POST.name()),

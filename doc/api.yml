@@ -34,6 +34,8 @@ paths:
     $ref: './geo-jobs-api.yml#/operations/geoJobsDetectionSync'
   /geo-jobs/detections/{id}:
     $ref: './geo-jobs-api.yml#/operations/geoJobsDetection'
+  /geo-jobs/detections/{id}/notifications:
+    $ref: './geo-jobs-api.yml#/operations/geoJobsDetectionNotifications'
   /geo-jobs/detections/{id}/roofs/properties:
     $ref: './geo-jobs-api.yml#/operations/geoJobsDetectionRoofsProperties'
   /geo-jobs/detections/{id}/image:

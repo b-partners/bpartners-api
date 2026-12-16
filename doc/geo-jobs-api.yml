@@ -132,6 +132,40 @@ operations:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
+  geoJobsThreeDRequest:
+    post:
+      tags:
+        - GeoJobs
+      summary: Request a 3D model
+      description: |
+        Bridge to the analysis API `POST /v1/3d/{id}`, which relays it to the geo-jobs service
+        `POST /3d/{id}`. The request is processed asynchronously: follow it with `GET /geo-jobs/3d/{id}`.
+        Requests and responses (status, body, content-type) are relayed as-is, see
+        https://github.com/b-partners/geo-jobs. The call is made with the caller's own analysis api key.
+      operationId: requestGeoJobsThreeD
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - $ref: '#/components/parameters/GeoJobsThreeDId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        200:
+          description: The status of the 3D request
+          content:
+            application/json:
+              schema:
+                type: object
+        400:
+          $ref: './api.yml#/components/responses/400'
+        403:
+          $ref: './api.yml#/components/responses/403'
+        500:
+          $ref: './api.yml#/components/responses/500'
   geoJobsThreeDIntersections:
     put:
       tags:

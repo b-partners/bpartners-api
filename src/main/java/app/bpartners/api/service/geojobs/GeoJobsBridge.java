@@ -67,6 +67,10 @@ public class GeoJobsBridge {
     return callGeoJobs(GET, uriOf(THREE_D, threeDId), bodylessRequest());
   }
 
+  public ResponseEntity<String> requestThreeD(String threeDId, byte[] request) {
+    return callGeoJobs(POST, uriOf(THREE_D, threeDId), rawRequest(request, APPLICATION_JSON));
+  }
+
   public ResponseEntity<String> computeThreeDIntersections(
       String threeDId, GeoJobsCreateRoofIntersections roofIntersections) {
     return callGeoJobs(

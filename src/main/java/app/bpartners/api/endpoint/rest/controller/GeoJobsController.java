@@ -53,6 +53,12 @@ public class GeoJobsController {
     return geoJobsBridge.getThreeD(threeDId);
   }
 
+  @PostMapping("/geo-jobs/3d/{id}/sync")
+  public ResponseEntity<String> requestGeoJobsThreeD(
+      @PathVariable("id") String threeDId, @RequestBody byte[] request) {
+    return geoJobsBridge.requestThreeD(threeDId, request);
+  }
+
   @PutMapping("/geo-jobs/3d/{id}/intersections")
   public ResponseEntity<String> computeGeoJobsThreeDIntersections(
       @PathVariable("id") String threeDId,

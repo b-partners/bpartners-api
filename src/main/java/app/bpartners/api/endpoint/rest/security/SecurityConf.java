@@ -867,6 +867,8 @@ public class SecurityConf {
                     .authenticated()
                     .requestMatchers(GET, "/geo-jobs/3d/*")
                     .authenticated()
+                    .requestMatchers(POST, "/geo-jobs/3d/*/sync")
+                    .authenticated()
                     .requestMatchers(PUT, "/geo-jobs/3d/*/intersections")
                     .authenticated()
                     .requestMatchers(GET, "/geo-jobs/coverage")
@@ -906,6 +908,7 @@ public class SecurityConf {
         new AntPathRequestMatcher("/geo-jobs/detections/*/image", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*/pdf", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/3d/*", GET.name()),
+        new AntPathRequestMatcher("/geo-jobs/3d/*/sync", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/3d/*/intersections", PUT.name()),
         new AntPathRequestMatcher("/geo-jobs/coverage", GET.name()),
         new AntPathRequestMatcher("/geo-jobs/geocode", GET.name()),

@@ -120,6 +120,22 @@ class GeoJobsBridgeTest {
   }
 
   @Test
+  void requestThreeD_posts_the_json_to_analysis_3d() {
+    geoJobs
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1"))
+        .andExpect(method(POST))
+        .andExpect(header("x-api-key", USER_API_KEY))
+        .andExpect(header("Content-Type", "application/json"))
+        .andExpect(content().json("{\"address\":\"1 rue de Paris\"}"))
+        .andRespond(withSuccess(THREE_D_JSON, APPLICATION_JSON));
+
+    var response = subject.requestThreeD("3d-1", "{\"address\":\"1 rue de Paris\"}".getBytes());
+
+    assertEquals(THREE_D_JSON, response.getBody());
+    geoJobs.verify();
+  }
+
+  @Test
   void computeThreeDIntersections_puts_feature_json() {
     geoJobs
         .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1/intersections"))

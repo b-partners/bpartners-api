@@ -95,6 +95,22 @@ class GeoJobsControllerTest {
   }
 
   @Test
+  void post_three_d_sync_binds_id_and_raw_body() throws Exception {
+    when(geoJobsBridge.requestThreeD(any(), any())).thenReturn(relayedJson());
+
+    mockMvc
+        .perform(
+            post("/geo-jobs/3d/3d-1/sync")
+                .contentType(APPLICATION_JSON)
+                .content("{\"address\":\"1 rue de Paris\"}"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(RELAYED_JSON));
+
+    verify(geoJobsBridge)
+        .requestThreeD(eq("3d-1"), eq("{\"address\":\"1 rue de Paris\"}".getBytes()));
+  }
+
+  @Test
   void put_three_d_intersections_binds_id_and_feature() throws Exception {
     when(geoJobsBridge.computeThreeDIntersections(any(), any())).thenReturn(relayedJson());
 

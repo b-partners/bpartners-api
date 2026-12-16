@@ -6,9 +6,11 @@ import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
 import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
 import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
 import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
+import app.bpartners.api.endpoint.rest.security.AuthProvider;
 import app.bpartners.api.service.geojobs.GeoJobsBridge;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,14 +21,24 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @AllArgsConstructor
 public class GeoJobsController {
   private final GeoJobsBridge geoJobsBridge;
 
+  private static void warnDeprecated(String endpoint, String replacement) {
+    log.warn(
+        "DEPRECATED: endpoint {} is still called by User(id={}). Use {} instead.",
+        endpoint,
+        AuthProvider.getAuthenticatedUserId(),
+        replacement);
+  }
+
   @PostMapping("/geo-jobs/detections/{id}/sync")
   public ResponseEntity<String> processGeoJobsDetectionSynchronously(
       @PathVariable("id") String detectionId, @RequestBody GeoJobsCreateDetection detection) {
+    warnDeprecated("POST /geo-jobs/detections/{id}/sync", "POST /geo-jobs/detections/{id}");
     return geoJobsBridge.processDetectionSynchronously(detectionId, detection);
   }
 
@@ -72,6 +84,9 @@ public class GeoJobsController {
   @PostMapping("/geo-jobs/detections/{id}/roofer/email")
   public ResponseEntity<String> sendGeoJobsDetectionRooferEmail(
       @PathVariable("id") String detectionId, @RequestBody GeoJobsProspect prospect) {
+    warnDeprecated(
+        "POST /geo-jobs/detections/{id}/roofer/email",
+        "POST /geo-jobs/detections/{id}/notifications");
     return geoJobsBridge.sendDetectionRooferEmail(detectionId, prospect);
   }
 

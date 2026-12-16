@@ -21,6 +21,11 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
+import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
+import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
+import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationType;
+import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationObjectType;
+import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
 import app.bpartners.api.endpoint.rest.model.GeoJobsFeature;
 import app.bpartners.api.service.bridge.DownstreamRelay;
 import org.junit.jupiter.api.Test;
@@ -41,6 +46,48 @@ class GeoJobsBridgeTest {
 
   GeoJobsBridgeTest() {
     when(userApiKey.ofAuthenticatedUser()).thenReturn(USER_API_KEY);
+  }
+
+  @Test
+  void processDetectionSynchronously_posts_json_body_with_user_key_and_encoded_id() {
+    geoJobs
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det%201/sync"))
+        .andExpect(method(POST))
+        .andExpect(header("x-api-key", USER_API_KEY))
+        .andExpect(header("Content-Type", "application/json"))
+        .andExpect(content().json("{\"emailReceiver\":\"a@b.c\",\"zoneName\":\"zone\"}"))
+        .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
+
+    var response =
+        subject.processDetectionSynchronously(
+            "det 1", new GeoJobsCreateDetection().emailReceiver("a@b.c").zoneName("zone"));
+
+    assertEquals(DETECTION_JSON, response.getBody());
+    assertEquals(APPLICATION_JSON, response.getHeaders().getContentType());
+    geoJobs.verify();
+  }
+
+  @Test
+  void processDetectionSynchronously_forwards_the_analysis_project() {
+    geoJobs
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1/sync"))
+        .andExpect(method(POST))
+        .andExpect(
+            content()
+                .json(
+                    "{\"emailReceiver\":\"a@b.c\",\"zoneName\":\"zone\","
+                        + "\"projectKey\":\"session-1\",\"externalReference\":\"crm-42\"}"))
+        .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
+
+    subject.processDetectionSynchronously(
+        "det-1",
+        new GeoJobsCreateDetection()
+            .emailReceiver("a@b.c")
+            .zoneName("zone")
+            .projectKey("session-1")
+            .externalReference("crm-42"));
+
+    geoJobs.verify();
   }
 
   @Test
@@ -102,6 +149,71 @@ class GeoJobsBridgeTest {
     var response = subject.uploadDetectionPdf("det-1", pdf, APPLICATION_PDF);
 
     assertEquals(DETECTION_JSON, response.getBody());
+    geoJobs.verify();
+  }
+
+  @Test
+  void sendDetectionRooferEmail_posts_prospect_json() {
+    geoJobs
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1/roofer/email"))
+        .andExpect(method(POST))
+        .andExpect(header("x-api-key", USER_API_KEY))
+        .andExpect(content().json("{\"email\":\"a@b.c\",\"firstName\":\"Jo\"}"))
+        .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
+
+    var response =
+        subject.sendDetectionRooferEmail(
+            "det-1", new GeoJobsProspect().email("a@b.c").firstName("Jo"));
+
+    assertEquals(DETECTION_JSON, response.getBody());
+    geoJobs.verify();
+  }
+
+  @Test
+  void processThreeDSynchronously_posts_request_json() {
+    geoJobs
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1/sync"))
+        .andExpect(method(POST))
+        .andExpect(header("x-api-key", USER_API_KEY))
+        .andExpect(
+            content()
+                .json(
+                    "{\"delimitationObjectType\":\"BUILDING_ROOF\","
+                        + "\"delimitationType\":\"USER_DEFINED_DELIMITATION\"}"))
+        .andRespond(withSuccess(THREE_D_JSON, APPLICATION_JSON));
+
+    var response =
+        subject.processThreeDSynchronously(
+            "3d-1",
+            new GeoJobsThreeDRequest()
+                .delimitationObjectType(GeoJobsDelimitationObjectType.fromValue("BUILDING_ROOF"))
+                .delimitationType(GeoJobsDelimitationType.USER_DEFINED_DELIMITATION));
+
+    assertEquals(THREE_D_JSON, response.getBody());
+    geoJobs.verify();
+  }
+
+  @Test
+  void processThreeDSynchronously_forwards_the_analysis_project() {
+    geoJobs
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1/sync"))
+        .andExpect(method(POST))
+        .andExpect(
+            content()
+                .json(
+                    "{\"delimitationObjectType\":\"BUILDING_ROOF\","
+                        + "\"delimitationType\":\"USER_DEFINED_DELIMITATION\","
+                        + "\"projectKey\":\"session-1\",\"externalReference\":\"crm-42\"}"))
+        .andRespond(withSuccess(THREE_D_JSON, APPLICATION_JSON));
+
+    subject.processThreeDSynchronously(
+        "3d-1",
+        new GeoJobsThreeDRequest()
+            .delimitationObjectType(GeoJobsDelimitationObjectType.fromValue("BUILDING_ROOF"))
+            .delimitationType(GeoJobsDelimitationType.USER_DEFINED_DELIMITATION)
+            .projectKey("session-1")
+            .externalReference("crm-42"));
+
     geoJobs.verify();
   }
 

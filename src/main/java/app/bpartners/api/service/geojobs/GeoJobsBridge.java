@@ -6,7 +6,10 @@ import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
+import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
 import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
+import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
+import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.bridge.DownstreamRelay;
 import app.bpartners.api.service.bridge.ForwardedQuery;
 import java.net.URI;
@@ -44,6 +47,11 @@ public class GeoJobsBridge {
     this.downstreamRelay = downstreamRelay;
   }
 
+  public ResponseEntity<String> processDetectionSynchronously(
+      String detectionId, GeoJobsCreateDetection detection) {
+    return callGeoJobs(POST, uriOf(DETECTIONS, detectionId, "sync"), jsonRequest(detection));
+  }
+
   public ResponseEntity<String> getDetection(String detectionId) {
     return callGeoJobs(GET, uriOf(DETECTIONS, detectionId), bodylessRequest());
   }
@@ -61,6 +69,17 @@ public class GeoJobsBridge {
   public ResponseEntity<String> uploadDetectionPdf(
       String detectionId, byte[] pdf, MediaType pdfType) {
     return callGeoJobs(POST, uriOf(DETECTIONS, detectionId, "pdf"), rawRequest(pdf, pdfType));
+  }
+
+  public ResponseEntity<String> sendDetectionRooferEmail(
+      String detectionId, GeoJobsProspect prospect) {
+    return callGeoJobs(
+        POST, uriOf(DETECTIONS, detectionId, "roofer", "email"), jsonRequest(prospect));
+  }
+
+  public ResponseEntity<String> processThreeDSynchronously(
+      String threeDId, GeoJobsThreeDRequest threeDRequest) {
+    return callGeoJobs(POST, uriOf(THREE_D, threeDId, "sync"), jsonRequest(threeDRequest));
   }
 
   public ResponseEntity<String> getThreeD(String threeDId) {

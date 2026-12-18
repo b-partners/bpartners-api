@@ -3,10 +3,13 @@ package app.bpartners.api.unit.service;
 import static java.util.UUID.randomUUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 import app.bpartners.api.file.FileWriter;
 import app.bpartners.api.integration.conf.MockedThirdParties;
+import app.bpartners.api.mail.Email;
+import app.bpartners.api.mail.Mailer;
 import app.bpartners.api.model.AccountHolder;
 import app.bpartners.api.model.User;
 import app.bpartners.api.repository.AccountHolderRepository;
@@ -15,9 +18,10 @@ import app.bpartners.api.service.annotation.AnnotationReportService;
 import app.bpartners.api.service.annotation.model.export.ExportAreaPictureAnnotation;
 import app.bpartners.api.service.areapicture.AreaPictureAnnotationService;
 import app.bpartners.api.service.aws.S3Service;
-import app.bpartners.api.service.aws.SesService;
+import jakarta.mail.internet.InternetAddress;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
@@ -28,7 +32,7 @@ class AreaPictureAnnotationServiceTest extends MockedThirdParties {
   @MockBean AnnotationReportService annotationReportServiceMock;
   @MockBean UserRepository userRepository;
   @MockBean AccountHolderRepository accountHolderRepositoryMock;
-  @MockBean SesService sesServiceMock;
+  @MockBean Mailer mailerMock;
 
   @Test
   void export_area_picture_annotation_ok() {
@@ -75,12 +79,13 @@ class AreaPictureAnnotationServiceTest extends MockedThirdParties {
     subject.exportAreaPictureAnnotationToPdf(userId, mock(ExportAreaPictureAnnotation.class), null);
 
     verify(s3ServiceMock).presignURL(any(), any(), eq(userId), eq(7L * 24 * 3600));
-    verify(sesServiceMock)
-        .sendEmail(
-            eq("holder@mail.com"),
-            eq("a@mail.com,b@mail.com"),
-            any(),
-            argThat(body -> body.contains(expectedUrl)));
+    var sent = ArgumentCaptor.forClass(Email.class);
+    verify(mailerMock).accept(sent.capture());
+    assertEquals(new InternetAddress("holder@mail.com"), sent.getValue().to());
+    assertEquals(
+        List.of(new InternetAddress("a@mail.com"), new InternetAddress("b@mail.com")),
+        sent.getValue().cc());
+    assertTrue(sent.getValue().htmlBody().contains(expectedUrl));
   }
 
   @Test

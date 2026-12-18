@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.bpartners.api.file.FileWriter;
+import app.bpartners.api.mail.Mailer;
 import app.bpartners.api.model.AreaPicture;
 import app.bpartners.api.model.BoundedPageSize;
 import app.bpartners.api.model.PageFromOne;
@@ -22,7 +23,6 @@ import app.bpartners.api.service.annotation.AnnotationReportService;
 import app.bpartners.api.service.areapicture.AreaPictureAnnotationService;
 import app.bpartners.api.service.areapicture.AreaPictureService;
 import app.bpartners.api.service.aws.S3Service;
-import app.bpartners.api.service.aws.SesService;
 import app.bpartners.api.service.utils.TemplateResolverEngine;
 import java.time.Instant;
 import java.util.List;
@@ -51,7 +51,7 @@ class AreaPictureAnnotationServiceFilterTest {
             areaPictureServiceMock,
             prospectRepositoryMock,
             mock(AccountHolderRepository.class),
-            mock(SesService.class),
+            mock(Mailer.class),
             mock(TemplateResolverEngine.class));
   }
 

@@ -6,6 +6,8 @@ import static org.apache.commons.lang3.StringUtils.containsIgnoreCase;
 
 import app.bpartners.api.endpoint.rest.model.PreSignedURL;
 import app.bpartners.api.file.FileWriter;
+import app.bpartners.api.mail.Email;
+import app.bpartners.api.mail.Mailer;
 import app.bpartners.api.model.AreaPicture;
 import app.bpartners.api.model.AreaPictureAnnotation;
 import app.bpartners.api.model.BoundedPageSize;
@@ -21,8 +23,8 @@ import app.bpartners.api.repository.model.AreaPictureAnnotationCriteria;
 import app.bpartners.api.service.annotation.AnnotationReportService;
 import app.bpartners.api.service.annotation.model.export.ExportAreaPictureAnnotation;
 import app.bpartners.api.service.aws.S3Service;
-import app.bpartners.api.service.aws.SesService;
 import app.bpartners.api.service.utils.TemplateResolverEngine;
+import jakarta.mail.internet.InternetAddress;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -52,7 +54,7 @@ public class AreaPictureAnnotationService {
   private final AreaPictureService areaPictureService;
   private final ProspectRepository prospectRepository;
   private final AccountHolderRepository accountHolderRepository;
-  private final SesService sesService;
+  private final Mailer mailer;
   private final TemplateResolverEngine templateResolverEngine;
 
   public AreaPictureAnnotation save(AreaPictureAnnotation areaPictureAnnotation) {
@@ -209,11 +211,14 @@ public class AreaPictureAnnotationService {
       var context = new Context();
       context.setVariable("address", address);
       context.setVariable("fileUrl", fileUrl);
-      sesService.sendEmail(
-          recipient,
-          cc,
-          "Rapport d'analyse de l'adresse " + address,
-          templateResolverEngine.parseTemplateResolver(EMAIL_TEMPLATE, context));
+      mailer.accept(
+          new Email(
+              new InternetAddress(recipient),
+              cc == null || cc.isBlank() ? List.of() : List.of(InternetAddress.parse(cc)),
+              List.of(),
+              "Rapport d'analyse de l'adresse " + address,
+              templateResolverEngine.parseTemplateResolver(EMAIL_TEMPLATE, context),
+              List.of()));
     } catch (Exception e) {
       log.error("Analysis report email not sent for user(id={})", user.getId(), e);
     }

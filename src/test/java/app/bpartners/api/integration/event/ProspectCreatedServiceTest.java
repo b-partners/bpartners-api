@@ -9,21 +9,21 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 import app.bpartners.api.endpoint.event.model.ProspectCreated;
-import app.bpartners.api.file.FileWriter;
 import app.bpartners.api.file.bucket.BucketComponent;
 import app.bpartners.api.model.AccountHolder;
-import app.bpartners.api.model.Attachment;
 import app.bpartners.api.model.prospect.Prospect;
 import app.bpartners.api.repository.AccountHolderRepository;
 import app.bpartners.api.service.aws.SesService;
 import app.bpartners.api.service.event.ProspectCreatedService;
 import app.bpartners.api.service.utils.TemplateResolverEngine;
-import java.io.File;
+import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.thymeleaf.context.Context;
 
 class ProspectCreatedServiceTest {
 
@@ -31,54 +31,53 @@ class ProspectCreatedServiceTest {
   SesService sesServiceMock = mock();
   TemplateResolverEngine templateResolverEngineMock = mock();
   BucketComponent bucketComponentMock = mock();
-  FileWriter fileWriterMock = mock();
 
   ProspectCreatedService subject =
       new ProspectCreatedService(
           accountHolderRepositoryMock,
           sesServiceMock,
           templateResolverEngineMock,
-          bucketComponentMock,
-          fileWriterMock);
+          bucketComponentMock);
 
   @SneakyThrows
   @Test
-  void trigger_mail_with_attachment() {
+  void trigger_mail_with_a_link_to_the_attachment() {
     var prospectMock = mock(Prospect.class);
     var attachmentFileKey = randomUUID().toString();
     var accountHolderId = randomUUID().toString();
     var prospectId = randomUUID().toString();
-    var updatedAt = now();
     var accountHolderMock = mock(AccountHolder.class);
-    var downloadedFileMock = mock(File.class);
-    var fileAttachmentMockContent = new byte[0];
     var accountHolderEmail = randomUUID() + "@birdia.fr";
     var otherConcernedEmail = randomUUID() + "@concerned.fr";
     var prospectName = "name " + randomUUID();
     var emailBody = randomUUID().toString();
+    var attachmentUrl =
+        URI.create("https://bucket.s3.amazonaws.com/report.pdf?signature=x").toURL();
 
     when(prospectMock.getIdHolderOwner()).thenReturn(accountHolderId);
     when(prospectMock.getId()).thenReturn(prospectId);
     when(prospectMock.getName()).thenReturn(prospectName);
-    when(accountHolderRepositoryMock.findById(prospectMock.getIdHolderOwner()))
-        .thenReturn(accountHolderMock);
+    when(accountHolderRepositoryMock.findById(accountHolderId)).thenReturn(accountHolderMock);
     when(accountHolderMock.getEmail()).thenReturn(accountHolderEmail);
     when(accountHolderMock.getOtherConcernedEmail()).thenReturn(otherConcernedEmail);
-    when(bucketComponentMock.download(
+    when(bucketComponentMock.presignLanding(
             String.format(
                 "prospects/%s/notifications/attachments/%s", prospectId, attachmentFileKey),
+            Duration.ofDays(7),
             true))
-        .thenReturn(downloadedFileMock);
-    when(fileWriterMock.writeAsByte(downloadedFileMock)).thenReturn(fileAttachmentMockContent);
+        .thenReturn(attachmentUrl);
     when(templateResolverEngineMock.parseTemplateResolver(
             eq("prospect_account_holder_notification"), any()))
         .thenReturn(emailBody);
-    doNothing().when(sesServiceMock).sendEmail(any(), any(), any(), any(), any(), any());
 
     assertDoesNotThrow(
-        () -> subject.accept(new ProspectCreated(prospectMock, attachmentFileKey, updatedAt)));
+        () -> subject.accept(new ProspectCreated(prospectMock, attachmentFileKey, now())));
 
-    var attachmentCaptor = ArgumentCaptor.forClass(List.class);
+    var contextCaptor = ArgumentCaptor.forClass(Context.class);
+    verify(templateResolverEngineMock)
+        .parseTemplateResolver(eq("prospect_account_holder_notification"), contextCaptor.capture());
+    assertEquals(attachmentUrl.toString(), contextCaptor.getValue().getVariable("attachmentUrl"));
+    assertEquals(7L, contextCaptor.getValue().getVariable("attachmentLinkValidityDays"));
     verify(sesServiceMock)
         .sendEmail(
             eq(accountHolderEmail),
@@ -88,16 +87,9 @@ class ProspectCreatedServiceTest {
                     + prospectName
                     + " \" a besoin de vos services"),
             eq(emailBody),
-            attachmentCaptor.capture(),
+            eq(List.of()),
             eq("contact@birdia.fr"));
-    var actualAttachment = (Attachment) attachmentCaptor.getValue().getFirst();
-    assertEquals(
-        Attachment.builder()
-            .name(actualAttachment.getName())
-            .content(fileAttachmentMockContent)
-            .build(),
-        actualAttachment);
-    assertNotNull(actualAttachment.getName());
+    verify(bucketComponentMock, never()).download(any(), anyBoolean());
   }
 
   @SneakyThrows
@@ -108,8 +100,6 @@ class ProspectCreatedServiceTest {
     var prospectId = randomUUID().toString();
     var updatedAt = now();
     var accountHolderMock = mock(AccountHolder.class);
-    var downloadedFileMock = mock(File.class);
-    var fileAttachmentMockContent = new byte[0];
     var accountHolderEmail = randomUUID() + "@birdia.fr";
     var prospectName = "name " + randomUUID();
     var emailBody = randomUUID().toString();
@@ -122,13 +112,17 @@ class ProspectCreatedServiceTest {
     when(accountHolderMock.getEmail()).thenReturn(accountHolderEmail);
     when(accountHolderMock.getOtherConcernedEmail()).thenReturn(null);
 
-    when(fileWriterMock.writeAsByte(downloadedFileMock)).thenReturn(fileAttachmentMockContent);
     when(templateResolverEngineMock.parseTemplateResolver(
             eq("prospect_account_holder_notification"), any()))
         .thenReturn(emailBody);
     doNothing().when(sesServiceMock).sendEmail(any(), any(), any(), any(), any(), any());
 
     assertDoesNotThrow(() -> subject.accept(new ProspectCreated(prospectMock, null, updatedAt)));
+
+    var contextCaptor = ArgumentCaptor.forClass(Context.class);
+    verify(templateResolverEngineMock)
+        .parseTemplateResolver(eq("prospect_account_holder_notification"), contextCaptor.capture());
+    assertNull(contextCaptor.getValue().getVariable("attachmentUrl"));
 
     verify(sesServiceMock)
         .sendEmail(

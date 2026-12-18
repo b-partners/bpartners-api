@@ -23,6 +23,9 @@
         <li>Adresse : <span th:text="${prospect.getAddress()}"></span></li>
         <li>Commentaire : <span th:text="${prospect.getComment()}"></span></li>
     </ul>
+    <p th:if="${attachmentUrl}">
+        Rapport d'analyse : <a th:href="${attachmentUrl}">télécharger le PDF</a> (lien valable <span th:text="${attachmentLinkValidityDays}"></span> jours)
+    </p>
 </section>
 <footer>
     <p>

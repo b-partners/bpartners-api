@@ -77,6 +77,7 @@ class ProspectCreatedServiceTest {
     verify(templateResolverEngineMock)
         .parseTemplateResolver(eq("prospect_account_holder_notification"), contextCaptor.capture());
     assertEquals(attachmentUrl.toString(), contextCaptor.getValue().getVariable("attachmentUrl"));
+    assertEquals(7L, contextCaptor.getValue().getVariable("attachmentLinkValidityDays"));
     verify(sesServiceMock)
         .sendEmail(
             eq(accountHolderEmail),

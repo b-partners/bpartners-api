@@ -24,7 +24,7 @@
         <li>Commentaire : <span th:text="${prospect.getComment()}"></span></li>
     </ul>
     <p th:if="${attachmentUrl}">
-        Rapport d'analyse : <a th:href="${attachmentUrl}">télécharger le PDF</a> (lien valable 7 jours)
+        Rapport d'analyse : <a th:href="${attachmentUrl}">télécharger le PDF</a> (lien valable <span th:text="${attachmentLinkValidityDays}"></span> jours)
     </p>
 </section>
 <footer>

@@ -59,6 +59,7 @@ public class ProspectCreatedService implements Consumer<ProspectCreated> {
     Context context = new Context();
     context.setVariable("prospect", prospect);
     context.setVariable("attachmentUrl", attachmentUrl == null ? null : attachmentUrl.toString());
+    context.setVariable("attachmentLinkValidityDays", ATTACHMENT_LINK_VALIDITY.toDays());
     return templateResolverEngine.parseTemplateResolver(
         "prospect_account_holder_notification", context);
   }

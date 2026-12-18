@@ -7,12 +7,16 @@ import static org.mockito.Mockito.*;
 
 import app.bpartners.api.file.FileWriter;
 import app.bpartners.api.integration.conf.MockedThirdParties;
+import app.bpartners.api.model.AccountHolder;
 import app.bpartners.api.model.User;
+import app.bpartners.api.repository.AccountHolderRepository;
 import app.bpartners.api.repository.UserRepository;
 import app.bpartners.api.service.annotation.AnnotationReportService;
 import app.bpartners.api.service.annotation.model.export.ExportAreaPictureAnnotation;
 import app.bpartners.api.service.areapicture.AreaPictureAnnotationService;
 import app.bpartners.api.service.aws.S3Service;
+import app.bpartners.api.service.aws.SesService;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -23,6 +27,8 @@ class AreaPictureAnnotationServiceTest extends MockedThirdParties {
   @MockBean S3Service s3ServiceMock;
   @MockBean AnnotationReportService annotationReportServiceMock;
   @MockBean UserRepository userRepository;
+  @MockBean AccountHolderRepository accountHolderRepositoryMock;
+  @MockBean SesService sesServiceMock;
 
   @Test
   void export_area_picture_annotation_ok() {
@@ -49,6 +55,32 @@ class AreaPictureAnnotationServiceTest extends MockedThirdParties {
             randomUUID().toString(), exportAreaPictureAnnotationMock, new byte[] {1, 2, 3, 4});
 
     assertEquals(expectedUrl, actual.getValue());
+  }
+
+  @Test
+  void export_area_picture_annotation_emails_the_report_link_to_the_account_holder()
+      throws Exception {
+    var userId = randomUUID().toString();
+    var expectedUrl = "https://s3.dummy.com";
+    var holder = mock(AccountHolder.class);
+    when(holder.getEmail()).thenReturn("holder@mail.com");
+    when(holder.getOtherConcernedEmail()).thenReturn("a@mail.com,b@mail.com");
+    when(accountHolderRepositoryMock.findAllByUserId(userId)).thenReturn(List.of(holder));
+    when(annotationReportServiceMock.process(any(), any(), any())).thenReturn(new byte[] {1});
+    when(fileWriterMock.apply(any(), any())).thenReturn(mock());
+    when(s3ServiceMock.presignURL(any(), any(), any(), any())).thenReturn(expectedUrl);
+    when(userRepository.getById(userId))
+        .thenReturn(User.builder().id(userId).email("john@mail.com").build());
+
+    subject.exportAreaPictureAnnotationToPdf(userId, mock(ExportAreaPictureAnnotation.class), null);
+
+    verify(s3ServiceMock).presignURL(any(), any(), eq(userId), eq(7L * 24 * 3600));
+    verify(sesServiceMock)
+        .sendEmail(
+            eq("holder@mail.com"),
+            eq("a@mail.com,b@mail.com"),
+            any(),
+            argThat(body -> body.contains(expectedUrl)));
   }
 
   @Test

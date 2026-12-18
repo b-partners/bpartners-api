@@ -13,6 +13,7 @@ import app.bpartners.api.model.AreaPicture;
 import app.bpartners.api.model.BoundedPageSize;
 import app.bpartners.api.model.PageFromOne;
 import app.bpartners.api.model.prospect.Prospect;
+import app.bpartners.api.repository.AccountHolderRepository;
 import app.bpartners.api.repository.AreaPictureAnnotationRepository;
 import app.bpartners.api.repository.ProspectRepository;
 import app.bpartners.api.repository.UserRepository;
@@ -21,6 +22,8 @@ import app.bpartners.api.service.annotation.AnnotationReportService;
 import app.bpartners.api.service.areapicture.AreaPictureAnnotationService;
 import app.bpartners.api.service.areapicture.AreaPictureService;
 import app.bpartners.api.service.aws.S3Service;
+import app.bpartners.api.service.aws.SesService;
+import app.bpartners.api.service.utils.TemplateResolverEngine;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,7 +49,10 @@ class AreaPictureAnnotationServiceFilterTest {
             mock(AnnotationReportService.class),
             mock(UserRepository.class),
             areaPictureServiceMock,
-            prospectRepositoryMock);
+            prospectRepositoryMock,
+            mock(AccountHolderRepository.class),
+            mock(SesService.class),
+            mock(TemplateResolverEngine.class));
   }
 
   private static AreaPicture areaPictureOf(String id, String idProspect) {

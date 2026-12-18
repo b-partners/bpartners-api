@@ -10,8 +10,10 @@ import app.bpartners.api.model.AreaPicture;
 import app.bpartners.api.model.AreaPictureAnnotation;
 import app.bpartners.api.model.BoundedPageSize;
 import app.bpartners.api.model.PageFromOne;
+import app.bpartners.api.model.User;
 import app.bpartners.api.model.exception.NotFoundException;
 import app.bpartners.api.model.prospect.Prospect;
+import app.bpartners.api.repository.AccountHolderRepository;
 import app.bpartners.api.repository.AreaPictureAnnotationRepository;
 import app.bpartners.api.repository.ProspectRepository;
 import app.bpartners.api.repository.UserRepository;
@@ -19,6 +21,9 @@ import app.bpartners.api.repository.model.AreaPictureAnnotationCriteria;
 import app.bpartners.api.service.annotation.AnnotationReportService;
 import app.bpartners.api.service.annotation.model.export.ExportAreaPictureAnnotation;
 import app.bpartners.api.service.aws.S3Service;
+import app.bpartners.api.service.aws.SesService;
+import app.bpartners.api.service.utils.TemplateResolverEngine;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -28,6 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.thymeleaf.context.Context;
 
 @Slf4j
 @Service
@@ -35,6 +41,8 @@ import org.springframework.stereotype.Service;
 public class AreaPictureAnnotationService {
   private static final String PDF_EXTENSION = ".pdf";
   private static final int ONE_HOUR_IN_SECONDS = 3600;
+  private static final Duration EMAILED_LINK_VALIDITY = Duration.ofDays(7);
+  private static final String EMAIL_TEMPLATE = "export-area-picture-annotations-mail-success";
 
   private final FileWriter fileWriter;
   private final S3Service s3Service;
@@ -43,6 +51,9 @@ public class AreaPictureAnnotationService {
   private final UserRepository userRepository;
   private final AreaPictureService areaPictureService;
   private final ProspectRepository prospectRepository;
+  private final AccountHolderRepository accountHolderRepository;
+  private final SesService sesService;
+  private final TemplateResolverEngine templateResolverEngine;
 
   public AreaPictureAnnotation save(AreaPictureAnnotation areaPictureAnnotation) {
     var areaPictureId = areaPictureAnnotation.getIdAreaPicture();
@@ -175,6 +186,7 @@ public class AreaPictureAnnotationService {
 
       s3Service.uploadFile(ATTACHMENT, fileId, userId, fileToUpload);
       var fileUrl = s3Service.presignURL(ATTACHMENT, fileId, userId, (long) ONE_HOUR_IN_SECONDS);
+      emailReport(user, fileId, annotation.getAddress());
 
       return new PreSignedURL()
           .value(fileUrl)
@@ -183,6 +195,27 @@ public class AreaPictureAnnotationService {
     } catch (Exception e) {
       log.error(e.getMessage());
       throw new RuntimeException(e.getMessage());
+    }
+  }
+
+  // The export succeeds even if the email fails: the PDF link is also returned to the caller
+  private void emailReport(User user, String fileId, String address) {
+    try {
+      var holder = accountHolderRepository.findAllByUserId(user.getId()).stream().findFirst();
+      var recipient = holder.map(h -> h.getEmail()).orElse(user.getEmail());
+      var cc = holder.map(h -> h.getOtherConcernedEmail()).orElse(null);
+      var fileUrl =
+          s3Service.presignURL(ATTACHMENT, fileId, user.getId(), EMAILED_LINK_VALIDITY.toSeconds());
+      var context = new Context();
+      context.setVariable("address", address);
+      context.setVariable("fileUrl", fileUrl);
+      sesService.sendEmail(
+          recipient,
+          cc,
+          "Rapport d'analyse de l'adresse " + address,
+          templateResolverEngine.parseTemplateResolver(EMAIL_TEMPLATE, context));
+    } catch (Exception e) {
+      log.error("Analysis report email not sent for user(id={})", user.getId(), e);
     }
   }
 }

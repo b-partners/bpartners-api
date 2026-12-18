@@ -21,13 +21,13 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
-import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
-import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
-import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationType;
-import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationObjectType;
 import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
+import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
+import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationObjectType;
+import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationType;
 import app.bpartners.api.endpoint.rest.model.GeoJobsFeature;
+import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
+import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.bridge.DownstreamRelay;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.client.MockRestServiceServer;

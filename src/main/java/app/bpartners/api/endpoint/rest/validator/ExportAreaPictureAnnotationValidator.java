@@ -1,7 +1,10 @@
 package app.bpartners.api.endpoint.rest.validator;
 
 import app.bpartners.api.endpoint.rest.model.ExportAreaPictureAnnotation;
+import app.bpartners.api.endpoint.rest.model.Polygon;
 import app.bpartners.api.model.exception.BadRequestException;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import org.springframework.stereotype.Component;
 
@@ -15,13 +18,14 @@ public class ExportAreaPictureAnnotationValidator implements Consumer<ExportArea
     var annotations = request.getAnnotations();
     for (int index = 0; index < annotations.size(); index++) {
       var annotation = annotations.get(index);
-      var points = annotation.getPolygon() == null ? null : annotation.getPolygon().getPoints();
+      var points =
+          Optional.ofNullable(annotation.getPolygon()).map(Polygon::getPoints).orElse(null);
       if (points == null) {
         throw new BadRequestException("annotations[" + index + "].polygon.points is mandatory");
       }
       var edges = Math.max(points.size() - 1, 0);
       var measurements =
-          annotation.getMeasurements() == null ? 0 : annotation.getMeasurements().size();
+          Optional.ofNullable(annotation.getMeasurements()).map(List::size).orElse(0);
       if (measurements < edges) {
         throw new BadRequestException(
             "annotations["

@@ -4,6 +4,7 @@ import static app.bpartners.api.model.exception.ApiException.ExceptionType.SERVE
 import static app.bpartners.api.model.project.AnalysisProjectStep.MODEL_3D;
 import static java.util.UUID.randomUUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -24,6 +25,7 @@ import app.bpartners.api.repository.UserRepository;
 import app.bpartners.api.service.analysis.AnalysisMonitoringApi;
 import app.bpartners.api.service.analysis.MonitoredRequest;
 import app.bpartners.api.service.detection.DetectionTrackingService;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,15 +47,13 @@ class AnalysisUsageSyncTest {
           userRepository,
           detectionTrackingService,
           analysisProjectService,
-          7);
+          7,
+          60);
 
   String userId = randomUUID().toString();
 
   private UserAnalysisApiKey key(boolean enabled) {
-    var key = mock(UserAnalysisApiKey.class);
-    when(key.isEnabled()).thenReturn(enabled);
-    when(key.getApiKey()).thenReturn("the-key");
-    return key;
+    return UserAnalysisApiKey.builder().apiKey("the-key").enabled(enabled).build();
   }
 
   private void keysOfUser(UserAnalysisApiKey key) {
@@ -113,6 +113,46 @@ class AnalysisUsageSyncTest {
             MODEL_3D,
             "Modèle 3D : 1 rue de Paris",
             AnalysisProjectDescription.ofAddress("1 rue de Paris"));
+  }
+
+  @Test
+  void a_key_never_synced_is_read_within_the_window_and_its_cursor_is_saved() {
+    var key = key(true);
+    keysOfUser(key);
+    monitored(List.of());
+    var before = Instant.now();
+
+    subject.sync(userId);
+
+    var from = ArgumentCaptor.forClass(Instant.class);
+    verify(monitoringApi).findAll(eq("the-key"), from.capture(), eq(1), anyInt());
+    assertTrue(from.getValue().isBefore(before.minus(Duration.ofDays(7)).plusSeconds(5)));
+    var saved = ArgumentCaptor.forClass(UserAnalysisApiKey.class);
+    verify(analysisApiKeyRepository).save(saved.capture());
+    assertTrue(!saved.getValue().getUsageSyncedDatetime().isBefore(before));
+  }
+
+  @Test
+  void a_synced_key_is_read_from_its_cursor_with_the_overlap() {
+    var syncedAt = Instant.now().minus(Duration.ofHours(3));
+    keysOfUser(key(true).toBuilder().usageSyncedDatetime(syncedAt).build());
+    monitored(List.of());
+
+    subject.sync(userId);
+
+    verify(monitoringApi)
+        .findAll(eq("the-key"), eq(syncedAt.minus(Duration.ofMinutes(60))), eq(1), anyInt());
+  }
+
+  @Test
+  void a_failed_read_does_not_move_the_cursor() {
+    keysOfUser(key(true));
+    when(monitoringApi.findAll(eq("the-key"), any(), anyInt(), anyInt()))
+        .thenThrow(new RestClientException("down"));
+
+    subject.sync(userId);
+
+    verify(analysisApiKeyRepository, never()).save(any());
   }
 
   @Test

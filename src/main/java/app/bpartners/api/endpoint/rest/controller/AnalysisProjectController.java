@@ -14,7 +14,6 @@ import app.bpartners.api.model.project.AnalysisProjectDescription;
 import app.bpartners.api.model.project.AnalysisProjectPhase;
 import app.bpartners.api.service.detection.DetectionTrackingService;
 import app.bpartners.api.service.project.AnalysisProjectService;
-import app.bpartners.api.service.project.AnalysisUsageSync;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,7 +27,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AnalysisProjectController {
   private final AnalysisProjectService analysisProjectService;
-  private final AnalysisUsageSync analysisUsageSync;
   private final DetectionTrackingService detectionTrackingService;
   private final AnalysisProjectRestMapper mapper;
 
@@ -42,7 +40,6 @@ public class AnalysisProjectController {
       @RequestParam(required = false) BoundedPageSize pageSize,
       @RequestParam(required = false)
           app.bpartners.api.endpoint.rest.model.AnalysisProjectPhase status) {
-    analysisUsageSync.sync(userId);
     return analysisProjectService
         .list(userId, projectKey, externalReference, search, toDomain(status), page, pageSize)
         .stream()
@@ -55,7 +52,6 @@ public class AnalysisProjectController {
       @PathVariable String userId,
       @PathVariable String projectKey,
       @RequestParam(required = false) String externalReference) {
-    analysisUsageSync.sync(userId);
     return mapper.toRest(analysisProjectService.getStatus(userId, projectKey, externalReference));
   }
 

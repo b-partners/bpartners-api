@@ -31,6 +31,7 @@ public class UserApiKeyMapper {
         .creationDatetime(entityHUserAnalysisApiKey.getCreationDatetime())
         .expirationDatetime(entityHUserAnalysisApiKey.getExpirationDatetime())
         .enabled(entityHUserAnalysisApiKey.isEnabled())
+        .usageSyncedDatetime(entityHUserAnalysisApiKey.getUsageSyncedDatetime())
         .build();
   }
 
@@ -42,6 +43,7 @@ public class UserApiKeyMapper {
         .creationDatetime(userAnalysisApiKey.getCreationDatetime())
         .expirationDatetime(userAnalysisApiKey.getExpirationDatetime())
         .enabled(userAnalysisApiKey.isEnabled())
+        .usageSyncedDatetime(userAnalysisApiKey.getUsageSyncedDatetime())
         .build();
   }
 }

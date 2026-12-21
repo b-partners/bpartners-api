@@ -15,6 +15,7 @@ import app.bpartners.api.service.analysis.AnalysisMonitoringApi;
 import app.bpartners.api.service.analysis.MonitoredRequest;
 import app.bpartners.api.service.detection.DetectionTrackingService;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,7 +33,7 @@ import org.springframework.web.client.RestClientException;
 @Component
 public class AnalysisUsageSync {
   private static final int PAGE_SIZE = 500;
-  private static final int MAX_PAGES = 20;
+  private static final int MAX_PAGES = 200;
 
   private final AnalysisMonitoringApi monitoringApi;
   private final UserAnalysisApiKeyRepository analysisApiKeyRepository;
@@ -40,6 +41,7 @@ public class AnalysisUsageSync {
   private final DetectionTrackingService detectionTrackingService;
   private final AnalysisProjectService analysisProjectService;
   private final Duration window;
+  private final Duration overlap;
 
   public AnalysisUsageSync(
       AnalysisMonitoringApi monitoringApi,
@@ -47,21 +49,26 @@ public class AnalysisUsageSync {
       UserRepository userRepository,
       DetectionTrackingService detectionTrackingService,
       AnalysisProjectService analysisProjectService,
-      @Value("${analysis.usage.sync.window.days:7}") long windowInDays) {
+      @Value("${analysis.usage.sync.window.days:7}") long windowInDays,
+      @Value("${analysis.usage.sync.overlap.minutes:60}") long overlapInMinutes) {
     this.monitoringApi = monitoringApi;
     this.analysisApiKeyRepository = analysisApiKeyRepository;
     this.userRepository = userRepository;
     this.detectionTrackingService = detectionTrackingService;
     this.analysisProjectService = analysisProjectService;
     this.window = Duration.ofDays(windowInDays);
+    this.overlap = Duration.ofMinutes(overlapInMinutes);
   }
 
-  /** Registers what the analysis API monitored for the keys of the user, within the window. */
+  /**
+   * Registers what the analysis API monitored for the keys of the user since the last sync of each
+   * key, or within the window for a key never synced.
+   */
   public void sync(String userId) {
     try {
       analysisApiKeyRepository.getAllByUserId(userId).stream()
           .filter(UserAnalysisApiKey::isEnabled)
-          .forEach(key -> sync(userId, key));
+          .forEach(key -> syncKey(userId, key));
     } catch (RestClientException | ApiException e) {
       log.warn("Unable to read the requests monitored by analysis for User(id={})", userId, e);
     }
@@ -74,15 +81,36 @@ public class AnalysisUsageSync {
     }
   }
 
-  private void sync(String userId, UserAnalysisApiKey key) {
-    var from = now().minus(window);
+  private void syncKey(String userId, UserAnalysisApiKey key) {
+    var startedAt = now();
+    try {
+      if (readAll(userId, key, fromOf(key, startedAt))) {
+        analysisApiKeyRepository.save(key.toBuilder().usageSyncedDatetime(startedAt).build());
+      } else {
+        log.warn(
+            "Analysis usage of User(id={}) exceeds {} pages, the sync cursor is not moved",
+            userId,
+            MAX_PAGES);
+      }
+    } catch (RestClientException | ApiException e) {
+      log.warn("Unable to read the requests monitored by analysis for User(id={})", userId, e);
+    }
+  }
+
+  private Instant fromOf(UserAnalysisApiKey key, Instant startedAt) {
+    var syncedAt = key.getUsageSyncedDatetime();
+    return syncedAt == null ? startedAt.minus(window) : syncedAt.minus(overlap);
+  }
+
+  private boolean readAll(String userId, UserAnalysisApiKey key, Instant from) {
     for (var page = 1; page <= MAX_PAGES; page++) {
       var detections = monitoringApi.findAll(key.getApiKey(), from, page, PAGE_SIZE);
       detections.forEach(detection -> register(userId, detection));
       if (detections.size() < PAGE_SIZE) {
-        return;
+        return true;
       }
     }
+    return false;
   }
 
   private void registerAnalysis2d(String userId, MonitoredRequest detection) {

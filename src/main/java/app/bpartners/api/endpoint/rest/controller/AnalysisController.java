@@ -8,6 +8,7 @@ import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
 import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.endpoint.rest.security.AuthProvider;
 import app.bpartners.api.service.analysis.AnalysisBridge;
+import app.bpartners.api.service.project.AnalysisUsageSyncTrigger;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 @AllArgsConstructor
 public class AnalysisController {
   private final AnalysisBridge analysisBridge;
+  private final AnalysisUsageSyncTrigger usageSyncTrigger;
 
   private static void warnDeprecated(String endpoint, String replacement) {
     log.warn(
@@ -34,17 +36,24 @@ public class AnalysisController {
         replacement);
   }
 
+  private ResponseEntity<String> requestUsageSync(ResponseEntity<String> response) {
+    if (response.getStatusCode().is2xxSuccessful()) {
+      usageSyncTrigger.request(AuthProvider.getAuthenticatedUserId());
+    }
+    return response;
+  }
+
   @PostMapping("/detections/{id}/sync")
   public ResponseEntity<String> processAnalysisDetectionSynchronously(
       @PathVariable("id") String detectionId, @RequestBody GeoJobsCreateDetection detection) {
     warnDeprecated("POST /geo-jobs/detections/{id}/sync", "POST /geo-jobs/detections/{id}");
-    return analysisBridge.processDetectionSynchronously(detectionId, detection);
+    return requestUsageSync(analysisBridge.processDetectionSynchronously(detectionId, detection));
   }
 
   @PostMapping("/detections/{id}")
   public ResponseEntity<String> processAnalysisDetection(
       @PathVariable("id") String detectionId, @RequestBody GeoJobsCreateDetection detection) {
-    return analysisBridge.processDetection(detectionId, detection);
+    return requestUsageSync(analysisBridge.processDetection(detectionId, detection));
   }
 
   @PostMapping("/detections/{id}/notifications")
@@ -92,7 +101,7 @@ public class AnalysisController {
   @PostMapping("/3d/{id}/sync")
   public ResponseEntity<String> processAnalysisThreeDSynchronously(
       @PathVariable("id") String threeDId, @RequestBody GeoJobsThreeDRequest threeDRequest) {
-    return analysisBridge.processThreeDSynchronously(threeDId, threeDRequest);
+    return requestUsageSync(analysisBridge.processThreeDSynchronously(threeDId, threeDRequest));
   }
 
   @GetMapping("/3d/{id}")

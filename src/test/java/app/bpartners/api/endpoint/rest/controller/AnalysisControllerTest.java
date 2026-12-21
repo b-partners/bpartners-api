@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -25,6 +26,7 @@ import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationType;
 import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
 import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.analysis.AnalysisBridge;
+import app.bpartners.api.service.project.AnalysisUsageSyncTrigger;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
@@ -35,7 +37,10 @@ class AnalysisControllerTest {
   private static final String RELAYED_JSON = "{\"id\":\"relayed\"}";
 
   AnalysisBridge analysisBridge = mock();
-  MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AnalysisController(analysisBridge)).build();
+  AnalysisUsageSyncTrigger usageSyncTrigger = mock();
+  MockMvc mockMvc =
+      MockMvcBuilders.standaloneSetup(new AnalysisController(analysisBridge, usageSyncTrigger))
+          .build();
 
   @Test
   void post_detection_sync_binds_id_and_body_and_relays_response() throws Exception {
@@ -298,5 +303,18 @@ class AnalysisControllerTest {
         && "Polygon".equals(feature.getGeometry().getType().getValue())
         && "f1".equals(feature.getProperties().getId())
         && feature.getProperties().getZoom() == 20;
+  }
+
+  @Test
+  void a_failed_relay_does_not_request_a_usage_sync() throws Exception {
+    when(analysisBridge.processDetection(any(), any()))
+        .thenReturn(ResponseEntity.status(FORBIDDEN).body("no"));
+
+    mockMvc.perform(
+        post("/geo-jobs/detections/det-1")
+            .contentType(APPLICATION_JSON)
+            .content("{\"emailReceiver\":\"a@b.c\",\"zoneName\":\"zone\"}"));
+
+    verifyNoInteractions(usageSyncTrigger);
   }
 }

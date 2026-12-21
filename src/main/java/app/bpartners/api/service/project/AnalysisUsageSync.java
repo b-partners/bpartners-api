@@ -74,11 +74,43 @@ public class AnalysisUsageSync {
     }
   }
 
+  public void syncProject(String userId, String projectKey, String externalReference) {
+    if (isBlank(projectKey) && isBlank(externalReference)) {
+      return;
+    }
+    try {
+      analysisApiKeyRepository.getAllByUserId(userId).stream()
+          .filter(UserAnalysisApiKey::isEnabled)
+          .forEach(key -> syncProject(userId, key, projectKey, externalReference));
+    } catch (RestClientException | ApiException e) {
+      log.warn("Unable to read the requests monitored by analysis for User(id={})", userId, e);
+    }
+  }
+
   public void register(String userId, MonitoredRequest detection) {
     switch (detection.type()) {
       case DETECTION_2D -> registerAnalysis2d(userId, detection);
       case MODEL_3D -> registerModel3d(userId, detection);
     }
+  }
+
+  private void syncProject(
+      String userId, UserAnalysisApiKey key, String projectKey, String externalReference) {
+    try {
+      monitoringApi
+          .findAllOfProject(key.getApiKey(), projectKey, externalReference)
+          .forEach(detection -> register(userId, detection));
+    } catch (RestClientException | ApiException e) {
+      log.warn(
+          "Unable to read the requests monitored by analysis for User(id={}) project {}",
+          userId,
+          isBlank(projectKey) ? externalReference : projectKey,
+          e);
+    }
+  }
+
+  private boolean isBlank(String value) {
+    return value == null || value.isBlank();
   }
 
   private void syncKey(String userId, UserAnalysisApiKey key) {

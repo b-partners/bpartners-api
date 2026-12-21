@@ -49,6 +49,11 @@ public class UserAnalysisApiKeyRepositoryImpl implements UserAnalysisApiKeyRepos
   }
 
   @Override
+  public List<String> findEnabledUserIds() {
+    return jpaRepository.findEnabledUserIds();
+  }
+
+  @Override
   public UserAnalysisApiKey save(UserAnalysisApiKey toSave) {
     return mapper.toDomain(jpaRepository.save(mapper.toEntity(toSave)), toSave.getUser());
   }

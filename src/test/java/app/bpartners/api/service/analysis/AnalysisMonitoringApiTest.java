@@ -19,7 +19,10 @@ class AnalysisMonitoringApiTest {
 
   RestTemplate restTemplate = new RestTemplate();
   MockRestServiceServer analysis = MockRestServiceServer.bindTo(restTemplate).build();
-  AnalysisMonitoringApi subject = new AnalysisMonitoringApi(restTemplate, BASE_URL + "/");
+  RestTemplate projectRestTemplate = new RestTemplate();
+  MockRestServiceServer projectAnalysis = MockRestServiceServer.bindTo(projectRestTemplate).build();
+  AnalysisMonitoringApi subject =
+      new AnalysisMonitoringApi(restTemplate, BASE_URL + "/", projectRestTemplate);
 
   @Test
   void the_detections_of_a_consumer_are_read_with_its_own_key() {
@@ -51,5 +54,38 @@ class AnalysisMonitoringApiTest {
                 Instant.parse("2026-12-02T10:00:00Z"))),
         subject.findAll("user-key", from, 2, 10));
     analysis.verify();
+  }
+
+  @Test
+  void the_detections_of_a_project_are_read_filtered_by_project_key_and_external_reference() {
+    projectAnalysis
+        .expect(
+            requestTo(
+                BASE_URL
+                    + "/v1/monitored-requests?projectKey=v1:abc&externalReference=ref%201"
+                    + "&page=1&pageSize=500"))
+        .andExpect(method(GET))
+        .andExpect(header("x-api-key", "user-key"))
+        .andRespond(withSuccess("[]", APPLICATION_JSON));
+
+    assertEquals(List.of(), subject.findAllOfProject("user-key", "v1:abc", "ref 1"));
+    projectAnalysis.verify();
+  }
+
+  @Test
+  void the_null_or_blank_filters_of_a_project_are_ignored() {
+    projectAnalysis
+        .expect(
+            requestTo(BASE_URL + "/v1/monitored-requests?projectKey=v1:abc&page=1&pageSize=500"))
+        .andRespond(withSuccess("[]", APPLICATION_JSON));
+    projectAnalysis
+        .expect(
+            requestTo(
+                BASE_URL + "/v1/monitored-requests?externalReference=ref&page=1&pageSize=500"))
+        .andRespond(withSuccess("[]", APPLICATION_JSON));
+
+    subject.findAllOfProject("user-key", "v1:abc", null);
+    subject.findAllOfProject("user-key", " ", "ref");
+    projectAnalysis.verify();
   }
 }

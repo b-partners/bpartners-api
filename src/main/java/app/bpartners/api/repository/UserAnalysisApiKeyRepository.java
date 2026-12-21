@@ -8,5 +8,7 @@ public interface UserAnalysisApiKeyRepository {
 
   UserAnalysisApiKey getByApiKey(String apiKey);
 
+  List<String> findEnabledUserIds();
+
   UserAnalysisApiKey save(UserAnalysisApiKey revokedAnalysisApiKey);
 }

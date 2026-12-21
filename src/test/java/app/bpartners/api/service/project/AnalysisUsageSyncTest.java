@@ -203,4 +203,41 @@ class AnalysisUsageSyncTest {
 
     verifyNoInteractions(detectionTrackingService, analysisProjectService);
   }
+
+  @Test
+  void a_project_is_read_filtered_and_registered_without_moving_the_cursor() {
+    keysOfUser(key(true));
+    when(monitoringApi.findAllOfProject("the-key", "v1:abc", null))
+        .thenReturn(List.of(detection(MonitoredRequest.Type.MODEL_3D, "v1:abc")));
+
+    subject.syncProject(userId, "v1:abc", null);
+
+    verify(analysisProjectService)
+        .register(
+            userId,
+            "v1:abc",
+            "ref",
+            MODEL_3D,
+            "Modèle 3D : 1 rue de Paris",
+            AnalysisProjectDescription.ofAddress("1 rue de Paris"));
+    verify(analysisApiKeyRepository, never()).save(any());
+  }
+
+  @Test
+  void a_project_without_any_criterion_is_not_read() {
+    subject.syncProject(userId, null, " ");
+
+    verifyNoInteractions(monitoringApi, analysisApiKeyRepository);
+  }
+
+  @Test
+  void a_project_read_failing_does_not_fail_the_caller() {
+    keysOfUser(key(true));
+    when(monitoringApi.findAllOfProject(eq("the-key"), any(), any()))
+        .thenThrow(new RestClientException("timeout"));
+
+    subject.syncProject(userId, "v1:abc", null);
+
+    verifyNoInteractions(detectionTrackingService, analysisProjectService);
+  }
 }

@@ -99,7 +99,8 @@ class ExportAreaPictureAnnotationValidatorTest {
   void missing_annotations_are_refused() {
     var exception =
         assertThrows(
-            BadRequestException.class, () -> subject.accept(new ExportAreaPictureAnnotation()));
+            BadRequestException.class,
+            () -> subject.accept(new ExportAreaPictureAnnotation().annotations(null)));
 
     assertEquals("annotations is mandatory", exception.getMessage());
   }

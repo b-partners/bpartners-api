@@ -250,6 +250,39 @@ class DetectionTrackingIT extends MockedThirdParties {
         detectionTrackingRepository.existsByIdUserAndZoneIgnoreCase("another-user-id", scopedZone));
   }
 
+  @Test
+  void zone_registered_without_project_ignores_trackings_that_have_a_project() {
+    var zone = "projectZone-" + randomUUID();
+    var withoutProjectZone = "legacyZone-" + randomUUID();
+    detectionTrackingJpaRepository.save(
+        HDetectionTracking.builder()
+            .id(randomUUID().toString())
+            .idUser(JOE_DOE_ID)
+            .zone(zone)
+            .address("dummyAddress")
+            .projectKey("session-" + randomUUID())
+            .creationDatetime(now())
+            .build());
+    detectionTrackingJpaRepository.save(
+        HDetectionTracking.builder()
+            .id(randomUUID().toString())
+            .idUser(JOE_DOE_ID)
+            .zone(withoutProjectZone)
+            .address("dummyAddress")
+            .creationDatetime(now())
+            .build());
+
+    assertFalse(
+        detectionTrackingRepository.existsWithoutProjectByIdUserAndZoneIgnoreCase(
+            JOE_DOE_ID, zone));
+    assertTrue(
+        detectionTrackingRepository.existsWithoutProjectByIdUserAndZoneIgnoreCase(
+            JOE_DOE_ID, withoutProjectZone.toUpperCase()));
+    assertFalse(
+        detectionTrackingRepository.existsWithoutProjectByIdUserAndZoneIgnoreCase(
+            "another-user-id", withoutProjectZone));
+  }
+
   @SneakyThrows
   @Test
   void retrieve_detection_tracking_list_by_user_id_is_ordered_by_creation_datetime_desc() {

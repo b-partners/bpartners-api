@@ -116,7 +116,8 @@ public class DetectionTrackingService {
     var userId = tracking.user().getId();
     if (hasProject(tracking)) {
       return analysisProjectService.isStepDone(
-          userId, tracking.projectKey(), tracking.externalReference(), ANALYSIS_2D);
+              userId, tracking.projectKey(), tracking.externalReference(), ANALYSIS_2D)
+          || isZoneRegisteredWithoutProject(userId, tracking.zone());
     }
     return isZoneRegistered(userId, tracking.zone());
   }
@@ -142,6 +143,10 @@ public class DetectionTrackingService {
 
   private boolean isZoneRegistered(String idUser, String zone) {
     return zone != null && repository.existsByIdUserAndZoneIgnoreCase(idUser, zone);
+  }
+
+  private boolean isZoneRegisteredWithoutProject(String idUser, String zone) {
+    return zone != null && repository.existsWithoutProjectByIdUserAndZoneIgnoreCase(idUser, zone);
   }
 
   private @NotNull String getAnalysisComment(DetectionTracking saved) {

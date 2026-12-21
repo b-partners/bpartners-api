@@ -214,6 +214,36 @@ class DetectionTrackingServiceTest {
   }
 
   @Test
+  void skip_a_detection_with_a_project_whose_zone_was_registered_without_project() {
+    var userId = randomUUID().toString();
+    var tracking = someTracking(userId, randomUUID().toString(), "session-1", null);
+    when(repositoryMock.existsWithoutProjectByIdUserAndZoneIgnoreCase(userId, "some zone"))
+        .thenReturn(true);
+
+    var actual = subject.computeTrackingWithUserActivity(List.of(tracking));
+
+    assertTrue(actual.isEmpty());
+    verify(userActivityServiceMock, never()).record(any());
+    verify(analysisProjectServiceMock, never()).register(any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void zone_registered_without_project_by_another_user_does_not_skip_a_detection_with_a_project() {
+    var userId = randomUUID().toString();
+    var otherUserId = randomUUID().toString();
+    var tracking = someTracking(userId, randomUUID().toString(), "session-1", null);
+    when(repositoryMock.existsWithoutProjectByIdUserAndZoneIgnoreCase(otherUserId, "some zone"))
+        .thenReturn(true);
+    when(repositoryMock.saveAll(List.of(tracking))).thenReturn(List.of(tracking));
+
+    var actual = subject.computeTrackingWithUserActivity(List.of(tracking));
+
+    assertEquals(List.of(tracking), actual);
+    verify(analysisProjectServiceMock, times(1))
+        .register(eq(userId), eq("session-1"), any(), eq(ANALYSIS_2D), anyString(), any());
+  }
+
+  @Test
   void zone_registered_by_another_user_does_not_skip_the_detection() {
     var userId = randomUUID().toString();
     var otherUserId = randomUUID().toString();

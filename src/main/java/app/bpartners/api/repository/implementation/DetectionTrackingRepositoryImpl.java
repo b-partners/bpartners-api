@@ -35,6 +35,11 @@ public class DetectionTrackingRepositoryImpl implements DetectionTrackingReposit
   }
 
   @Override
+  public boolean existsWithoutProjectByIdUserAndZoneIgnoreCase(String idUser, String zone) {
+    return jpaRepository.existsWithoutProjectByIdUserAndZoneIgnoreCase(idUser, zone);
+  }
+
+  @Override
   public List<DetectionTracking> saveAll(List<DetectionTracking> detectionTracking) {
     var entities = detectionTracking.stream().map(mapper::toEntity).toList();
     return jpaRepository.saveAll(entities).stream()

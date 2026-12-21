@@ -1,4 +1,4 @@
-package app.bpartners.api.service.geojobs;
+package app.bpartners.api.service.analysis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -29,11 +29,12 @@ import app.bpartners.api.endpoint.rest.model.GeoJobsFeature;
 import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
 import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.bridge.DownstreamRelay;
+import app.bpartners.api.service.geojobs.GeoJobsUserApiKey;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
-class GeoJobsBridgeTest {
+class AnalysisBridgeTest {
   private static final String ANALYSIS_BASE_URL = "http://analysis.local";
   private static final String USER_API_KEY = "user-analysis-key";
   private static final String DETECTION_JSON = "{\"id\":\"det-1\"}";
@@ -42,10 +43,10 @@ class GeoJobsBridgeTest {
   RestTemplate restTemplate = new RestTemplate();
   MockRestServiceServer geoJobs = MockRestServiceServer.bindTo(restTemplate).build();
   GeoJobsUserApiKey userApiKey = mock();
-  GeoJobsBridge subject =
-      new GeoJobsBridge(ANALYSIS_BASE_URL + "/", userApiKey, new DownstreamRelay(restTemplate));
+  AnalysisBridge subject =
+      new AnalysisBridge(ANALYSIS_BASE_URL + "/", userApiKey, new DownstreamRelay(restTemplate));
 
-  GeoJobsBridgeTest() {
+  AnalysisBridgeTest() {
     when(userApiKey.ofAuthenticatedUser()).thenReturn(USER_API_KEY);
   }
 

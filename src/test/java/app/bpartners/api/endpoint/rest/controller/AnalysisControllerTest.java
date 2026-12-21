@@ -24,22 +24,22 @@ import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationObjectType;
 import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationType;
 import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
 import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
-import app.bpartners.api.service.geojobs.GeoJobsBridge;
+import app.bpartners.api.service.analysis.AnalysisBridge;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-class GeoJobsControllerTest {
+class AnalysisControllerTest {
   private static final String RELAYED_JSON = "{\"id\":\"relayed\"}";
 
-  GeoJobsBridge geoJobsBridge = mock();
-  MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new GeoJobsController(geoJobsBridge)).build();
+  AnalysisBridge analysisBridge = mock();
+  MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AnalysisController(analysisBridge)).build();
 
   @Test
   void post_detection_sync_binds_id_and_body_and_relays_response() throws Exception {
-    when(geoJobsBridge.processDetectionSynchronously(any(), any())).thenReturn(relayedJson());
+    when(analysisBridge.processDetectionSynchronously(any(), any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(
@@ -50,7 +50,7 @@ class GeoJobsControllerTest {
         .andExpect(content().contentType(APPLICATION_JSON_VALUE))
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge)
+    verify(analysisBridge)
         .processDetectionSynchronously(
             eq("det-1"),
             argThat(
@@ -61,7 +61,7 @@ class GeoJobsControllerTest {
 
   @Test
   void post_detection_binds_id_and_body_and_relays_response() throws Exception {
-    when(geoJobsBridge.processDetection(any(), any())).thenReturn(relayedJson());
+    when(analysisBridge.processDetection(any(), any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(
@@ -71,7 +71,7 @@ class GeoJobsControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge)
+    verify(analysisBridge)
         .processDetection(
             eq("det-1"),
             argThat(
@@ -82,7 +82,7 @@ class GeoJobsControllerTest {
 
   @Test
   void post_detection_notifications_binds_id_and_prospect_and_relays_accepted() throws Exception {
-    when(geoJobsBridge.sendDetectionNotifications(any(), any()))
+    when(analysisBridge.sendDetectionNotifications(any(), any()))
         .thenReturn(ResponseEntity.accepted().build());
 
     mockMvc
@@ -95,7 +95,7 @@ class GeoJobsControllerTest {
                         + "\"address\":\"12 rue de la Paix, 75002 Paris\"}"))
         .andExpect(status().isAccepted());
 
-    verify(geoJobsBridge)
+    verify(analysisBridge)
         .sendDetectionNotifications(
             eq("det-1"),
             argThat(
@@ -109,57 +109,57 @@ class GeoJobsControllerTest {
 
   @Test
   void get_detection_binds_id() throws Exception {
-    when(geoJobsBridge.getDetection(any())).thenReturn(relayedJson());
+    when(analysisBridge.getDetection(any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(get("/geo-jobs/detections/det-1"))
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge).getDetection("det-1");
+    verify(analysisBridge).getDetection("det-1");
   }
 
   @Test
   void put_detection_roofs_properties_binds_id() throws Exception {
-    when(geoJobsBridge.computeDetectionRoofsProperties(any())).thenReturn(relayedJson());
+    when(analysisBridge.computeDetectionRoofsProperties(any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(put("/geo-jobs/detections/det-1/roofs/properties"))
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge).computeDetectionRoofsProperties("det-1");
+    verify(analysisBridge).computeDetectionRoofsProperties("det-1");
   }
 
   @Test
   void post_detection_image_binds_bytes_and_content_type() throws Exception {
     var image = new byte[] {(byte) 0x89, 'P', 'N', 'G', 0, (byte) 0xFF};
-    when(geoJobsBridge.uploadDetectionImage(any(), any(), any())).thenReturn(relayedJson());
+    when(analysisBridge.uploadDetectionImage(any(), any(), any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(post("/geo-jobs/detections/det-1/image").contentType(IMAGE_PNG).content(image))
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge).uploadDetectionImage(eq("det-1"), aryEq(image), eq(IMAGE_PNG));
+    verify(analysisBridge).uploadDetectionImage(eq("det-1"), aryEq(image), eq(IMAGE_PNG));
   }
 
   @Test
   void post_detection_pdf_binds_bytes_and_content_type() throws Exception {
     var pdf = new byte[] {'%', 'P', 'D', 'F', 0, (byte) 0xFF};
-    when(geoJobsBridge.uploadDetectionPdf(any(), any(), any())).thenReturn(relayedJson());
+    when(analysisBridge.uploadDetectionPdf(any(), any(), any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(post("/geo-jobs/detections/det-1/pdf").contentType(APPLICATION_PDF).content(pdf))
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge).uploadDetectionPdf(eq("det-1"), aryEq(pdf), eq(APPLICATION_PDF));
+    verify(analysisBridge).uploadDetectionPdf(eq("det-1"), aryEq(pdf), eq(APPLICATION_PDF));
   }
 
   @Test
   void post_detection_roofer_email_binds_id_and_prospect() throws Exception {
-    when(geoJobsBridge.sendDetectionRooferEmail(any(), any())).thenReturn(relayedJson());
+    when(analysisBridge.sendDetectionRooferEmail(any(), any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(
@@ -169,7 +169,7 @@ class GeoJobsControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge)
+    verify(analysisBridge)
         .sendDetectionRooferEmail(
             eq("det-1"),
             argThat(
@@ -179,7 +179,7 @@ class GeoJobsControllerTest {
 
   @Test
   void post_three_d_sync_binds_id_and_request() throws Exception {
-    when(geoJobsBridge.processThreeDSynchronously(any(), any())).thenReturn(relayedJson());
+    when(analysisBridge.processThreeDSynchronously(any(), any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(
@@ -194,26 +194,26 @@ class GeoJobsControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge)
+    verify(analysisBridge)
         .processThreeDSynchronously(
-            eq("3d-1"), argThat(GeoJobsControllerTest::isTheSentThreeDRequest));
+            eq("3d-1"), argThat(AnalysisControllerTest::isTheSentThreeDRequest));
   }
 
   @Test
   void get_three_d_binds_id() throws Exception {
-    when(geoJobsBridge.getThreeD(any())).thenReturn(relayedJson());
+    when(analysisBridge.getThreeD(any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(get("/geo-jobs/3d/3d-1"))
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge).getThreeD("3d-1");
+    verify(analysisBridge).getThreeD("3d-1");
   }
 
   @Test
   void put_three_d_intersections_binds_id_and_feature() throws Exception {
-    when(geoJobsBridge.computeThreeDIntersections(any(), any())).thenReturn(relayedJson());
+    when(analysisBridge.computeThreeDIntersections(any(), any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(
@@ -223,7 +223,7 @@ class GeoJobsControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge)
+    verify(analysisBridge)
         .computeThreeDIntersections(
             eq("3d-1"),
             argThat(
@@ -234,46 +234,46 @@ class GeoJobsControllerTest {
   @Test
   void get_coverage_passes_the_raw_query_string_including_repeated_types() throws Exception {
     var rawQuery = "address=1%20rue%2C%20Paris&longitude=2.35&types=IMAGERY&types=LIDAR";
-    when(geoJobsBridge.getCoverage(rawQuery)).thenReturn(relayedJson());
+    when(analysisBridge.getCoverage(rawQuery)).thenReturn(relayedJson());
 
     mockMvc
         .perform(get(URI.create("/geo-jobs/coverage?" + rawQuery)))
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge).getCoverage(rawQuery);
+    verify(analysisBridge).getCoverage(rawQuery);
   }
 
   @Test
   void get_coverage_and_geocode_relay_unparseable_params_instead_of_failing_binding()
       throws Exception {
     var rawQuery = "longitude=abc&latitude=12,5&types=NOPE";
-    when(geoJobsBridge.getCoverage(rawQuery)).thenReturn(relayedJson());
-    when(geoJobsBridge.getGeocode(rawQuery)).thenReturn(relayedJson());
+    when(analysisBridge.getCoverage(rawQuery)).thenReturn(relayedJson());
+    when(analysisBridge.getGeocode(rawQuery)).thenReturn(relayedJson());
 
     mockMvc.perform(get(URI.create("/geo-jobs/coverage?" + rawQuery))).andExpect(status().isOk());
     mockMvc.perform(get(URI.create("/geo-jobs/geocode?" + rawQuery))).andExpect(status().isOk());
 
-    verify(geoJobsBridge).getCoverage(rawQuery);
-    verify(geoJobsBridge).getGeocode(rawQuery);
+    verify(analysisBridge).getCoverage(rawQuery);
+    verify(analysisBridge).getGeocode(rawQuery);
   }
 
   @Test
   void get_geocode_passes_the_raw_query_string() throws Exception {
     var rawQuery = "address=Tour%20Eiffel%2C%20Paris&longitude=2.35&latitude=48.85";
-    when(geoJobsBridge.getGeocode(rawQuery)).thenReturn(relayedJson());
+    when(analysisBridge.getGeocode(rawQuery)).thenReturn(relayedJson());
 
     mockMvc
         .perform(get(URI.create("/geo-jobs/geocode?" + rawQuery)))
         .andExpect(status().isOk())
         .andExpect(content().string(RELAYED_JSON));
 
-    verify(geoJobsBridge).getGeocode(rawQuery);
+    verify(analysisBridge).getGeocode(rawQuery);
   }
 
   @Test
   void upstream_error_status_body_and_content_type_are_relayed() throws Exception {
-    when(geoJobsBridge.getDetection(any()))
+    when(analysisBridge.getDetection(any()))
         .thenReturn(
             ResponseEntity.status(FORBIDDEN)
                 .contentType(APPLICATION_JSON)

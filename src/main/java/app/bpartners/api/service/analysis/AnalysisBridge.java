@@ -1,4 +1,4 @@
-package app.bpartners.api.service.geojobs;
+package app.bpartners.api.service.analysis;
 
 import static app.bpartners.api.service.utils.SecurityUtils.API_KEY_HEADER;
 import static org.springframework.http.HttpMethod.GET;
@@ -12,6 +12,7 @@ import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
 import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
 import app.bpartners.api.service.bridge.DownstreamRelay;
 import app.bpartners.api.service.bridge.ForwardedQuery;
+import app.bpartners.api.service.geojobs.GeoJobsUserApiKey;
 import java.net.URI;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,7 +27,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 /** Relays the geo-jobs calls of the dashboard through the analysis API, which monitors them. */
 @Component
-public class GeoJobsBridge {
+public class AnalysisBridge {
   private static final String V1 = "v1";
   private static final String DETECTIONS = "detections";
   private static final String THREE_D = "3d";
@@ -38,7 +39,7 @@ public class GeoJobsBridge {
   private final GeoJobsUserApiKey userApiKey;
   private final DownstreamRelay downstreamRelay;
 
-  public GeoJobsBridge(
+  public AnalysisBridge(
       @Value("${analysis.base.url}") String analysisBaseUrl,
       GeoJobsUserApiKey userApiKey,
       DownstreamRelay downstreamRelay) {

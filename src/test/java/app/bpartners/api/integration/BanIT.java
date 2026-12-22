@@ -2,7 +2,6 @@ package app.bpartners.api.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import app.bpartners.api.endpoint.rest.security.bridge.BridgeConf;
 import app.bpartners.api.integration.conf.MockedThirdParties;
 import app.bpartners.api.repository.ban.BanApi;
 import app.bpartners.api.repository.ban.model.GeoPosition;
@@ -20,7 +19,6 @@ import software.amazon.awssdk.services.sqs.SqsClient;
 @Testcontainers
 @Slf4j
 class BanIT extends MockedThirdParties {
-  @MockBean private BridgeConf bridgeConf;
   @MockBean private EventBridgeClient eventBridgeClient;
   @MockBean private SqsClient sqsClient;
   @MockBean private TransactionService transactionService;

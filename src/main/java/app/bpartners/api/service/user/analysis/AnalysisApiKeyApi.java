@@ -33,6 +33,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class AnalysisApiKeyApi {
   private static final String API_KEY_HEADER = "x-api-key";
   private static final String DASHBOARD_KEY_LABEL = "dashboard";
+  private static final String CONSUMERS_PATH = "/v1/consumers/";
 
   private final String analysisBaseUrl;
   private final String analysisAdminApiKey;
@@ -89,7 +90,7 @@ public class AnalysisApiKeyApi {
       throw new ApiException(
           SERVER_EXCEPTION, user.describe() + " has no analysis consumer id yet");
     }
-    var consumerUrl = analysisBaseUrl + "/v1/consumers/" + user.getAnalysisConsumerId();
+    var consumerUrl = analysisBaseUrl + CONSUMERS_PATH + user.getAnalysisConsumerId();
     try {
       restTemplate.exchange(
           consumerUrl,
@@ -137,7 +138,7 @@ public class AnalysisApiKeyApi {
   /** Revokes a key of the analysis consumer. */
   public RevokedAnalysisApiKey requestAnalysisApiKeyRevocation(
       String consumerId, String apiKeyToRevoke) {
-    var keysUrl = analysisBaseUrl + "/v1/consumers/" + consumerId + "/api-keys";
+    var keysUrl = analysisBaseUrl + CONSUMERS_PATH + consumerId + "/api-keys";
     var keys =
         restTemplate
             .exchange(
@@ -165,7 +166,7 @@ public class AnalysisApiKeyApi {
 
   private void putConsumer(String consumerId, User user) {
     restTemplate.exchange(
-        analysisBaseUrl + "/v1/consumers/" + consumerId,
+        analysisBaseUrl + CONSUMERS_PATH + consumerId,
         PUT,
         new HttpEntity<>(consumerOf(user), adminHeaders()),
         new ParameterizedTypeReference<Map<String, Object>>() {});

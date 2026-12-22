@@ -8,6 +8,7 @@ import app.bpartners.api.repository.UserRepository;
 import app.bpartners.api.repository.implementation.UserAnalysisApiKeyRepositoryImpl;
 import app.bpartners.api.service.user.analysis.*;
 import java.util.List;
+import java.util.Optional;
 import lombok.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -41,13 +42,23 @@ public class UserAnalysisApiKeyService {
     return userAnalysisApiKeyRepositoryImpl.save(apiKeyToRevoke);
   }
 
-  /** The user, saved with a new analysis consumer id when it has none. */
-  public User withAnalysisConsumerId(User user) {
+  public Optional<User> alignWithExistingConsumer(User user) {
     if (user.getAnalysisConsumerId() != null) {
-      return user;
+      return Optional.of(user);
     }
-    return userRepository.save(
-        user.toBuilder().analysisConsumerId(randomUUID().toString()).build());
+    return analysisApiKeyApi
+        .findConsumerIdByEmail(user.getEmail())
+        .map(consumerId -> saveConsumerId(user, consumerId));
+  }
+
+  /** The user aligned with its existing consumer, else saved with a new analysis consumer id. */
+  public User withAnalysisConsumerId(User user) {
+    return alignWithExistingConsumer(user)
+        .orElseGet(() -> saveConsumerId(user, randomUUID().toString()));
+  }
+
+  private User saveConsumerId(User user, String consumerId) {
+    return userRepository.save(user.toBuilder().analysisConsumerId(consumerId).build());
   }
 
   @SneakyThrows

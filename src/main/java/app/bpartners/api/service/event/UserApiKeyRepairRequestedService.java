@@ -7,6 +7,7 @@ import app.bpartners.api.endpoint.event.model.UserAnalysisApiKeyDeactivation;
 import app.bpartners.api.endpoint.event.model.UserApiKeyRepairRequested;
 import app.bpartners.api.model.UserAnalysisApiKey;
 import app.bpartners.api.repository.UserRepository;
+import app.bpartners.api.service.user.UserAnalysisApiKeyService;
 import app.bpartners.api.service.user.analysis.AnalysisApiKeyApi;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ public class UserApiKeyRepairRequestedService implements Consumer<UserApiKeyRepa
   private static final String PREFIX = "[UAKR] ";
   private final UserRepository userRepository;
   private final AnalysisApiKeyApi analysisApiKeyApi;
+  private final UserAnalysisApiKeyService userAnalysisApiKeyService;
   private final UserAnalysisApiKeyCreationService userAnalysisApiKeyCreationService;
   private final UserAnalysisApiKeyDeactivationService userAnalysisApiKeyDeactivationService;
 
@@ -38,6 +40,12 @@ public class UserApiKeyRepairRequestedService implements Consumer<UserApiKeyRepa
             .filter(key -> !analysisApiKeyApi.isRecognized(key.getApiKey()))
             .toList();
     if (unrecognizedKeys.size() == enabledKeys.size()) {
+      if (userAnalysisApiKeyService
+          .alignWithExistingConsumer(userRepository.getById(userId))
+          .isEmpty()) {
+        log.warn(PREFIX + "User(id={}) has no consumer in the analysis api, not repaired", userId);
+        return;
+      }
       userAnalysisApiKeyCreationService.accept(new UserAnalysisApiKeyCreation(userId));
     }
     unrecognizedKeys.forEach(

@@ -15,20 +15,24 @@ import app.bpartners.api.endpoint.event.model.UserApiKeyRepairRequested;
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.UserAnalysisApiKey;
 import app.bpartners.api.repository.UserRepository;
+import app.bpartners.api.service.user.UserAnalysisApiKeyService;
 import app.bpartners.api.service.user.analysis.AnalysisApiKeyApi;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 class UserApiKeyRepairRequestedServiceTest {
   UserRepository userRepositoryMock = mock();
   AnalysisApiKeyApi analysisApiKeyApiMock = mock();
+  UserAnalysisApiKeyService analysisKeyServiceMock = mock();
   UserAnalysisApiKeyCreationService analysisCreationMock = mock();
   UserAnalysisApiKeyDeactivationService analysisDeactivationMock = mock();
   UserApiKeyRepairRequestedService subject =
       new UserApiKeyRepairRequestedService(
           userRepositoryMock,
           analysisApiKeyApiMock,
+          analysisKeyServiceMock,
           analysisCreationMock,
           analysisDeactivationMock);
 
@@ -50,6 +54,7 @@ class UserApiKeyRepairRequestedServiceTest {
             .analysisApiKeys(List.of(keys))
             .build();
     when(userRepositoryMock.getById(userId)).thenReturn(user);
+    when(analysisKeyServiceMock.alignWithExistingConsumer(user)).thenReturn(Optional.of(user));
     return user;
   }
 
@@ -95,6 +100,18 @@ class UserApiKeyRepairRequestedServiceTest {
 
     verify(analysisCreationMock).accept(new UserAnalysisApiKeyCreation(userId));
     verifyNoInteractions(analysisApiKeyApiMock, analysisDeactivationMock);
+  }
+
+  @Test
+  void does_not_repair_a_user_without_existing_consumer() {
+    var unrecognized = enabledKey();
+    var user = userWith(unrecognized);
+    when(analysisKeyServiceMock.alignWithExistingConsumer(user)).thenReturn(Optional.empty());
+    when(analysisApiKeyApiMock.isRecognized(unrecognized.getApiKey())).thenReturn(false);
+
+    subject.accept(new UserApiKeyRepairRequested(userId));
+
+    verifyNoInteractions(analysisCreationMock, analysisDeactivationMock);
   }
 
   @Test

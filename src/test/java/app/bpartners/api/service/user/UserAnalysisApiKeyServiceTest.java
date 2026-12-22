@@ -14,6 +14,7 @@ import app.bpartners.api.service.user.analysis.AnalysisApiKeyApi;
 import app.bpartners.api.service.user.analysis.CreatedAnalysisApiKey;
 import app.bpartners.api.service.user.analysis.RevokedAnalysisApiKey;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -89,6 +90,28 @@ class UserAnalysisApiKeyServiceTest {
     assertNotNull(actual.getUser().getAnalysisConsumerId());
     assertDoesNotThrow(() -> UUID.fromString(actual.getUser().getAnalysisConsumerId()));
     verify(userRepository).save(actual.getUser());
+  }
+
+  @Test
+  void a_user_without_consumer_id_takes_the_one_of_its_existing_consumer() {
+    var user = User.builder().id(randomUUID().toString()).email("john@doe.com").build();
+    var consumerId = randomUUID().toString();
+    when(analysisApiKeyApi.findConsumerIdByEmail("john@doe.com"))
+        .thenReturn(Optional.of(consumerId));
+    when(userRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+    var actual = subject.alignWithExistingConsumer(user);
+
+    assertEquals(consumerId, actual.orElseThrow().getAnalysisConsumerId());
+    verify(userRepository).save(actual.orElseThrow());
+  }
+
+  @Test
+  void a_user_without_existing_consumer_is_not_aligned() {
+    var user = User.builder().id(randomUUID().toString()).email("john@doe.com").build();
+
+    assertTrue(subject.alignWithExistingConsumer(user).isEmpty());
+    verifyNoInteractions(userRepository);
   }
 
   @Test

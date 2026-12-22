@@ -49,6 +49,10 @@ class AnalysisApiKeyApiTest {
             .build();
     analysis
         .expect(requestTo(BASE_URL + "/v1/consumers/" + userId))
+        .andExpect(method(GET))
+        .andRespond(withStatus(NOT_FOUND));
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId))
         .andExpect(method(PUT))
         .andExpect(header("x-api-key", ADMIN_KEY))
         .andExpect(jsonPath("$.name").value("John Doe"))
@@ -65,6 +69,58 @@ class AnalysisApiKeyApiTest {
 
     assertEquals("user-key", created.getFirst().getKey());
     analysis.verify();
+  }
+
+  @Test
+  void an_existing_consumer_is_left_untouched() {
+    var userId = randomUUID().toString();
+    var user = User.builder().id(randomUUID().toString()).analysisConsumerId(userId).build();
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId))
+        .andExpect(method(GET))
+        .andRespond(withSuccess("{}", APPLICATION_JSON));
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId + "/api-keys"))
+        .andExpect(method(POST))
+        .andRespond(withSuccess("{\"key\":\"user-key\"}", APPLICATION_JSON));
+
+    subject.createAnalysisApiKeys(user);
+
+    analysis.verify();
+  }
+
+  @Test
+  void the_consumer_of_an_email_is_found_without_the_admin_ones() {
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers?email=John%2Bbp%40doe.com"))
+        .andExpect(method(GET))
+        .andExpect(header("x-api-key", ADMIN_KEY))
+        .andRespond(
+            withSuccess(
+                "[{\"id\":\"admin\",\"email\":\"john+bp@doe.com\",\"role\":\"ADMIN\"},"
+                    + "{\"id\":\"c1\",\"email\":\"john+bp@doe.com\",\"role\":\"USER\"},"
+                    + "{\"id\":\"c2\",\"email\":\"other@doe.com\",\"role\":\"USER\"}]",
+                APPLICATION_JSON));
+
+    assertEquals("c1", subject.findConsumerIdByEmail("John+bp@doe.com").orElseThrow());
+  }
+
+  @Test
+  void several_consumers_of_one_email_are_not_chosen_between() {
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers?email=john%40doe.com"))
+        .andRespond(
+            withSuccess(
+                "[{\"id\":\"c1\",\"email\":\"john@doe.com\"},"
+                    + "{\"id\":\"c2\",\"email\":\"john@doe.com\"}]",
+                APPLICATION_JSON));
+
+    assertThrows(ApiException.class, () -> subject.findConsumerIdByEmail("john@doe.com"));
+  }
+
+  @Test
+  void a_user_without_email_has_no_consumer_to_find() {
+    assertTrue(subject.findConsumerIdByEmail(null).isEmpty());
   }
 
   @Test

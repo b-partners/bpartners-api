@@ -1,6 +1,5 @@
 package app.bpartners.api.service.user;
 
-
 import static org.springframework.http.HttpStatus.CONFLICT;
 
 import app.bpartners.api.model.User;

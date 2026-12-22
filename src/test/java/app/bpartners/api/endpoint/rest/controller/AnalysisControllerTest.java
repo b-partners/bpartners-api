@@ -18,12 +18,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
-import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationObjectType;
-import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationType;
-import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
-import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
+import app.bpartners.api.endpoint.rest.model.AnalysisCreateDetection;
+import app.bpartners.api.endpoint.rest.model.AnalysisCreateRoofIntersections;
+import app.bpartners.api.endpoint.rest.model.AnalysisDelimitationObjectType;
+import app.bpartners.api.endpoint.rest.model.AnalysisDelimitationType;
+import app.bpartners.api.endpoint.rest.model.AnalysisProspect;
+import app.bpartners.api.endpoint.rest.model.AnalysisThreeDRequest;
 import app.bpartners.api.service.analysis.AnalysisBridge;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
@@ -54,7 +54,7 @@ class AnalysisControllerTest {
         .processDetectionSynchronously(
             eq("det-1"),
             argThat(
-                (GeoJobsCreateDetection detection) ->
+                (AnalysisCreateDetection detection) ->
                     "a@b.c".equals(detection.getEmailReceiver())
                         && "zone".equals(detection.getZoneName())));
   }
@@ -75,7 +75,7 @@ class AnalysisControllerTest {
         .processDetection(
             eq("det-1"),
             argThat(
-                (GeoJobsCreateDetection detection) ->
+                (AnalysisCreateDetection detection) ->
                     "a@b.c".equals(detection.getEmailReceiver())
                         && "zone".equals(detection.getZoneName())));
   }
@@ -99,7 +99,7 @@ class AnalysisControllerTest {
         .sendDetectionNotifications(
             eq("det-1"),
             argThat(
-                (GeoJobsProspect prospect) ->
+                (AnalysisProspect prospect) ->
                     "jane.doe@example.com".equals(prospect.getEmail())
                         && "Jane".equals(prospect.getFirstName())
                         && "Doe".equals(prospect.getLastName())
@@ -173,7 +173,7 @@ class AnalysisControllerTest {
         .sendDetectionRooferEmail(
             eq("det-1"),
             argThat(
-                (GeoJobsProspect prospect) ->
+                (AnalysisProspect prospect) ->
                     "a@b.c".equals(prospect.getEmail()) && "Jo".equals(prospect.getFirstName())));
   }
 
@@ -248,7 +248,7 @@ class AnalysisControllerTest {
         .computeThreeDIntersections(
             eq("3d-1"),
             argThat(
-                (GeoJobsCreateRoofIntersections intersections) ->
+                (AnalysisCreateRoofIntersections intersections) ->
                     "f1".equals(intersections.getFeature().getProperties().getId())));
   }
 
@@ -311,11 +311,11 @@ class AnalysisControllerTest {
     return ResponseEntity.ok().contentType(APPLICATION_JSON).body(RELAYED_JSON);
   }
 
-  private static boolean isTheSentThreeDRequest(GeoJobsThreeDRequest request) {
+  private static boolean isTheSentThreeDRequest(AnalysisThreeDRequest request) {
     var feature = request.getDelimitations().get(0);
     return request.getDelimitationObjectType()
-            == GeoJobsDelimitationObjectType.fromValue("BUILDING_ROOF")
-        && request.getDelimitationType() == GeoJobsDelimitationType.USER_DEFINED_DELIMITATION
+            == AnalysisDelimitationObjectType.fromValue("BUILDING_ROOF")
+        && request.getDelimitationType() == AnalysisDelimitationType.USER_DEFINED_DELIMITATION
         && "Polygon".equals(feature.getGeometry().getType().getValue())
         && "f1".equals(feature.getProperties().getId())
         && feature.getProperties().getZoom() == 20;

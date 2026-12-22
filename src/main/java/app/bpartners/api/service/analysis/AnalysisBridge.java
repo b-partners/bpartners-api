@@ -6,10 +6,10 @@ import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
-import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
-import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
+import app.bpartners.api.endpoint.rest.model.AnalysisCreateDetection;
+import app.bpartners.api.endpoint.rest.model.AnalysisCreateRoofIntersections;
+import app.bpartners.api.endpoint.rest.model.AnalysisProspect;
+import app.bpartners.api.endpoint.rest.model.AnalysisThreeDRequest;
 import app.bpartners.api.service.bridge.DownstreamRelay;
 import app.bpartners.api.service.bridge.ForwardedQuery;
 import app.bpartners.api.service.geojobs.GeoJobsUserApiKey;
@@ -49,12 +49,12 @@ public class AnalysisBridge {
   }
 
   public ResponseEntity<String> processDetection(
-      String detectionId, GeoJobsCreateDetection detection) {
+      String detectionId, AnalysisCreateDetection detection) {
     return callGeoJobs(POST, uriOf(DETECTIONS, detectionId), jsonRequest(detection));
   }
 
   public ResponseEntity<String> processDetectionSynchronously(
-      String detectionId, GeoJobsCreateDetection detection) {
+      String detectionId, AnalysisCreateDetection detection) {
     return callGeoJobs(POST, uriOf(DETECTIONS, detectionId, "sync"), jsonRequest(detection));
   }
 
@@ -78,24 +78,24 @@ public class AnalysisBridge {
   }
 
   public ResponseEntity<String> sendDetectionNotifications(
-      String detectionId, GeoJobsProspect prospect) {
+      String detectionId, AnalysisProspect prospect) {
     return callGeoJobs(
         POST, uriOf(DETECTIONS, detectionId, "notifications"), jsonRequest(prospect));
   }
 
   public ResponseEntity<String> sendDetectionRooferEmail(
-      String detectionId, GeoJobsProspect prospect) {
+      String detectionId, AnalysisProspect prospect) {
     return callGeoJobs(
         POST, uriOf(DETECTIONS, detectionId, "roofer", "email"), jsonRequest(prospect));
   }
 
   public ResponseEntity<String> processThreeD(
-      String threeDId, GeoJobsThreeDRequest threeDRequest) {
+      String threeDId, AnalysisThreeDRequest threeDRequest) {
     return callGeoJobs(POST, uriOf(THREE_D, threeDId), jsonRequest(threeDRequest));
   }
 
   public ResponseEntity<String> processThreeDSynchronously(
-      String threeDId, GeoJobsThreeDRequest threeDRequest) {
+      String threeDId, AnalysisThreeDRequest threeDRequest) {
     return callGeoJobs(POST, uriOf(THREE_D, threeDId, "sync"), jsonRequest(threeDRequest));
   }
 
@@ -104,7 +104,7 @@ public class AnalysisBridge {
   }
 
   public ResponseEntity<String> computeThreeDIntersections(
-      String threeDId, GeoJobsCreateRoofIntersections roofIntersections) {
+      String threeDId, AnalysisCreateRoofIntersections roofIntersections) {
     return callGeoJobs(
         PUT, uriOf(THREE_D, threeDId, "intersections"), jsonRequest(roofIntersections));
   }

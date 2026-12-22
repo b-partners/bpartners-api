@@ -2,10 +2,10 @@ package app.bpartners.api.endpoint.rest.controller;
 
 import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
 
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
-import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
-import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
+import app.bpartners.api.endpoint.rest.model.AnalysisCreateDetection;
+import app.bpartners.api.endpoint.rest.model.AnalysisCreateRoofIntersections;
+import app.bpartners.api.endpoint.rest.model.AnalysisProspect;
+import app.bpartners.api.endpoint.rest.model.AnalysisThreeDRequest;
 import app.bpartners.api.endpoint.rest.security.AuthProvider;
 import app.bpartners.api.service.analysis.AnalysisBridge;
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,20 +36,20 @@ public class AnalysisController {
 
   @PostMapping("/detections/{id}/sync")
   public ResponseEntity<String> processAnalysisDetectionSynchronously(
-      @PathVariable("id") String detectionId, @RequestBody GeoJobsCreateDetection detection) {
+      @PathVariable("id") String detectionId, @RequestBody AnalysisCreateDetection detection) {
     warnDeprecated("POST /geo-jobs/detections/{id}/sync", "POST /geo-jobs/detections/{id}");
     return analysisBridge.processDetectionSynchronously(detectionId, detection);
   }
 
   @PostMapping("/detections/{id}")
   public ResponseEntity<String> processAnalysisDetection(
-      @PathVariable("id") String detectionId, @RequestBody GeoJobsCreateDetection detection) {
+      @PathVariable("id") String detectionId, @RequestBody AnalysisCreateDetection detection) {
     return analysisBridge.processDetection(detectionId, detection);
   }
 
   @PostMapping("/detections/{id}/notifications")
   public ResponseEntity<String> sendAnalysisDetectionNotifications(
-      @PathVariable("id") String detectionId, @RequestBody GeoJobsProspect prospect) {
+      @PathVariable("id") String detectionId, @RequestBody AnalysisProspect prospect) {
     return analysisBridge.sendDetectionNotifications(detectionId, prospect);
   }
 
@@ -82,7 +82,7 @@ public class AnalysisController {
 
   @PostMapping("/detections/{id}/roofer/email")
   public ResponseEntity<String> sendAnalysisDetectionRooferEmail(
-      @PathVariable("id") String detectionId, @RequestBody GeoJobsProspect prospect) {
+      @PathVariable("id") String detectionId, @RequestBody AnalysisProspect prospect) {
     warnDeprecated(
         "POST /geo-jobs/detections/{id}/roofer/email",
         "POST /geo-jobs/detections/{id}/notifications");
@@ -91,14 +91,14 @@ public class AnalysisController {
 
   @PostMapping("/3d/{id}/sync")
   public ResponseEntity<String> processAnalysisThreeDSynchronously(
-      @PathVariable("id") String threeDId, @RequestBody GeoJobsThreeDRequest threeDRequest) {
+      @PathVariable("id") String threeDId, @RequestBody AnalysisThreeDRequest threeDRequest) {
     warnDeprecated("POST /geo-jobs/3d/{id}/sync", "POST /geo-jobs/3d/{id}");
     return analysisBridge.processThreeDSynchronously(threeDId, threeDRequest);
   }
 
   @PostMapping("/3d/{id}")
   public ResponseEntity<String> processAnalysisThreeD(
-      @PathVariable("id") String threeDId, @RequestBody GeoJobsThreeDRequest threeDRequest) {
+      @PathVariable("id") String threeDId, @RequestBody AnalysisThreeDRequest threeDRequest) {
     return analysisBridge.processThreeD(threeDId, threeDRequest);
   }
 
@@ -110,7 +110,7 @@ public class AnalysisController {
   @PutMapping("/3d/{id}/intersections")
   public ResponseEntity<String> computeAnalysisThreeDIntersections(
       @PathVariable("id") String threeDId,
-      @RequestBody GeoJobsCreateRoofIntersections roofIntersections) {
+      @RequestBody AnalysisCreateRoofIntersections roofIntersections) {
     return analysisBridge.computeThreeDIntersections(threeDId, roofIntersections);
   }
 

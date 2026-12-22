@@ -21,13 +21,13 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateDetection;
-import app.bpartners.api.endpoint.rest.model.GeoJobsCreateRoofIntersections;
-import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationObjectType;
-import app.bpartners.api.endpoint.rest.model.GeoJobsDelimitationType;
-import app.bpartners.api.endpoint.rest.model.GeoJobsFeature;
-import app.bpartners.api.endpoint.rest.model.GeoJobsProspect;
-import app.bpartners.api.endpoint.rest.model.GeoJobsThreeDRequest;
+import app.bpartners.api.endpoint.rest.model.AnalysisCreateDetection;
+import app.bpartners.api.endpoint.rest.model.AnalysisCreateRoofIntersections;
+import app.bpartners.api.endpoint.rest.model.AnalysisDelimitationObjectType;
+import app.bpartners.api.endpoint.rest.model.AnalysisDelimitationType;
+import app.bpartners.api.endpoint.rest.model.AnalysisFeature;
+import app.bpartners.api.endpoint.rest.model.AnalysisProspect;
+import app.bpartners.api.endpoint.rest.model.AnalysisThreeDRequest;
 import app.bpartners.api.service.bridge.DownstreamRelay;
 import app.bpartners.api.service.geojobs.GeoJobsUserApiKey;
 import org.junit.jupiter.api.Test;
@@ -61,7 +61,7 @@ class AnalysisBridgeTest {
 
     var response =
         subject.processDetection(
-            "det-1", new GeoJobsCreateDetection().emailReceiver("a@b.c").zoneName("zone"));
+            "det-1", new AnalysisCreateDetection().emailReceiver("a@b.c").zoneName("zone"));
 
     assertEquals(DETECTION_JSON, response.getBody());
     geoJobs.verify();
@@ -79,7 +79,7 @@ class AnalysisBridgeTest {
 
     var response =
         subject.processDetectionSynchronously(
-            "det 1", new GeoJobsCreateDetection().emailReceiver("a@b.c").zoneName("zone"));
+            "det 1", new AnalysisCreateDetection().emailReceiver("a@b.c").zoneName("zone"));
 
     assertEquals(DETECTION_JSON, response.getBody());
     assertEquals(APPLICATION_JSON, response.getHeaders().getContentType());
@@ -100,7 +100,7 @@ class AnalysisBridgeTest {
 
     subject.processDetectionSynchronously(
         "det-1",
-        new GeoJobsCreateDetection()
+        new AnalysisCreateDetection()
             .emailReceiver("a@b.c")
             .zoneName("zone")
             .projectKey("session-1")
@@ -188,7 +188,7 @@ class AnalysisBridgeTest {
     var response =
         subject.sendDetectionNotifications(
             "det-1",
-            new GeoJobsProspect()
+            new AnalysisProspect()
                 .email("jane.doe@example.com")
                 .firstName("Jane")
                 .lastName("Doe")
@@ -210,7 +210,7 @@ class AnalysisBridgeTest {
 
     var response =
         subject.sendDetectionRooferEmail(
-            "det-1", new GeoJobsProspect().email("a@b.c").firstName("Jo"));
+            "det-1", new AnalysisProspect().email("a@b.c").firstName("Jo"));
 
     assertEquals(DETECTION_JSON, response.getBody());
     geoJobs.verify();
@@ -233,9 +233,9 @@ class AnalysisBridgeTest {
     var response =
         subject.processThreeD(
             "3d-1",
-            new GeoJobsThreeDRequest()
-                .delimitationObjectType(GeoJobsDelimitationObjectType.fromValue("BUILDING_ROOF"))
-                .delimitationType(GeoJobsDelimitationType.USER_DEFINED_DELIMITATION)
+            new AnalysisThreeDRequest()
+                .delimitationObjectType(AnalysisDelimitationObjectType.fromValue("BUILDING_ROOF"))
+                .delimitationType(AnalysisDelimitationType.USER_DEFINED_DELIMITATION)
                 .projectKey("session-1"));
 
     assertEquals(THREE_D_JSON, response.getBody());
@@ -258,9 +258,9 @@ class AnalysisBridgeTest {
     var response =
         subject.processThreeDSynchronously(
             "3d-1",
-            new GeoJobsThreeDRequest()
-                .delimitationObjectType(GeoJobsDelimitationObjectType.fromValue("BUILDING_ROOF"))
-                .delimitationType(GeoJobsDelimitationType.USER_DEFINED_DELIMITATION));
+            new AnalysisThreeDRequest()
+                .delimitationObjectType(AnalysisDelimitationObjectType.fromValue("BUILDING_ROOF"))
+                .delimitationType(AnalysisDelimitationType.USER_DEFINED_DELIMITATION));
 
     assertEquals(THREE_D_JSON, response.getBody());
     geoJobs.verify();
@@ -281,9 +281,9 @@ class AnalysisBridgeTest {
 
     subject.processThreeDSynchronously(
         "3d-1",
-        new GeoJobsThreeDRequest()
-            .delimitationObjectType(GeoJobsDelimitationObjectType.fromValue("BUILDING_ROOF"))
-            .delimitationType(GeoJobsDelimitationType.USER_DEFINED_DELIMITATION)
+        new AnalysisThreeDRequest()
+            .delimitationObjectType(AnalysisDelimitationObjectType.fromValue("BUILDING_ROOF"))
+            .delimitationType(AnalysisDelimitationType.USER_DEFINED_DELIMITATION)
             .projectKey("session-1")
             .externalReference("crm-42"));
 
@@ -316,8 +316,8 @@ class AnalysisBridgeTest {
     var response =
         subject.computeThreeDIntersections(
             "3d-1",
-            new GeoJobsCreateRoofIntersections()
-                .feature(new GeoJobsFeature().type(GeoJobsFeature.TypeEnum.FEATURE)));
+            new AnalysisCreateRoofIntersections()
+                .feature(new AnalysisFeature().type(AnalysisFeature.TypeEnum.FEATURE)));
 
     assertEquals(THREE_D_JSON, response.getBody());
     geoJobs.verify();

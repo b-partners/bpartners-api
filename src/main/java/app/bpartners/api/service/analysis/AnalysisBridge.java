@@ -50,11 +50,6 @@ public class AnalysisBridge {
 
   public ResponseEntity<String> processDetection(
       String detectionId, AnalysisCreateDetection detection) {
-    return callGeoJobs(POST, uriOf(DETECTIONS, detectionId), jsonRequest(detection));
-  }
-
-  public ResponseEntity<String> processDetectionSynchronously(
-      String detectionId, AnalysisCreateDetection detection) {
     return callGeoJobs(POST, uriOf(DETECTIONS, detectionId, "sync"), jsonRequest(detection));
   }
 
@@ -90,11 +85,6 @@ public class AnalysisBridge {
   }
 
   public ResponseEntity<String> processThreeD(
-      String threeDId, AnalysisThreeDRequest threeDRequest) {
-    return callGeoJobs(POST, uriOf(THREE_D, threeDId), jsonRequest(threeDRequest));
-  }
-
-  public ResponseEntity<String> processThreeDSynchronously(
       String threeDId, AnalysisThreeDRequest threeDRequest) {
     return callGeoJobs(POST, uriOf(THREE_D, threeDId, "sync"), jsonRequest(threeDRequest));
   }

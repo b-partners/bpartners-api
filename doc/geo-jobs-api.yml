@@ -4,7 +4,9 @@ operations:
       tags:
         - GeoJobs
       summary: Process a detection synchronously
+      deprecated: true
       description: |
+        Deprecated, use `POST /geo-jobs/detections/{id}` instead.
         Bridge to the geo-jobs service `POST /detections/{id}/sync`. Requests and responses
         (status, body, content-type) are relayed as-is, see https://github.com/b-partners/geo-jobs.
         The call is made with the caller's own analysis api key.
@@ -34,7 +36,7 @@ operations:
         - GeoJobs
       summary: Process a detection
       description: |
-        Bridge to the analysis api `POST /v1/detections/{id}`. Requests and responses
+        Bridge to the analysis api `POST /v1/detections/{id}/sync`. Requests and responses
         (status, body, content-type) are relayed as-is.
         The call is made with the caller's own analysis api key.
       operationId: processGeoJobsDetection
@@ -262,7 +264,7 @@ operations:
         - GeoJobs
       summary: Process a 3D request
       description: |
-        Bridge to the geo-jobs service `POST /3d/{id}`, which replaces
+        Bridge to the geo-jobs service `POST /3d/{id}/sync`, which replaces
         `POST /geo-jobs/3d/{id}/sync`. Requests and responses
         (status, body, content-type) are relayed as-is, see https://github.com/b-partners/geo-jobs.
         The call is made with the caller's own analysis api key.

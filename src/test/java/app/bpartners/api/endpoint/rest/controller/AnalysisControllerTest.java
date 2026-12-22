@@ -39,7 +39,7 @@ class AnalysisControllerTest {
 
   @Test
   void post_detection_sync_binds_id_and_body_and_relays_response() throws Exception {
-    when(analysisBridge.processDetectionSynchronously(any(), any())).thenReturn(relayedJson());
+    when(analysisBridge.processDetection(any(), any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(
@@ -51,7 +51,7 @@ class AnalysisControllerTest {
         .andExpect(content().string(RELAYED_JSON));
 
     verify(analysisBridge)
-        .processDetectionSynchronously(
+        .processDetection(
             eq("det-1"),
             argThat(
                 (AnalysisCreateDetection detection) ->
@@ -69,6 +69,7 @@ class AnalysisControllerTest {
                 .contentType(APPLICATION_JSON)
                 .content("{\"emailReceiver\":\"a@b.c\",\"zoneName\":\"zone\"}"))
         .andExpect(status().isOk())
+        .andExpect(content().contentType(APPLICATION_JSON_VALUE))
         .andExpect(content().string(RELAYED_JSON));
 
     verify(analysisBridge)
@@ -179,7 +180,7 @@ class AnalysisControllerTest {
 
   @Test
   void post_three_d_sync_binds_id_and_request() throws Exception {
-    when(analysisBridge.processThreeDSynchronously(any(), any())).thenReturn(relayedJson());
+    when(analysisBridge.processThreeD(any(), any())).thenReturn(relayedJson());
 
     mockMvc
         .perform(
@@ -195,8 +196,7 @@ class AnalysisControllerTest {
         .andExpect(content().string(RELAYED_JSON));
 
     verify(analysisBridge)
-        .processThreeDSynchronously(
-            eq("3d-1"), argThat(AnalysisControllerTest::isTheSentThreeDRequest));
+        .processThreeD(eq("3d-1"), argThat(AnalysisControllerTest::isTheSentThreeDRequest));
   }
 
   @Test

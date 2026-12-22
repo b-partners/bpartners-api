@@ -38,7 +38,7 @@ public class AnalysisController {
   public ResponseEntity<String> processAnalysisDetectionSynchronously(
       @PathVariable("id") String detectionId, @RequestBody AnalysisCreateDetection detection) {
     warnDeprecated("POST /geo-jobs/detections/{id}/sync", "POST /geo-jobs/detections/{id}");
-    return analysisBridge.processDetectionSynchronously(detectionId, detection);
+    return analysisBridge.processDetection(detectionId, detection);
   }
 
   @PostMapping("/detections/{id}")
@@ -93,7 +93,7 @@ public class AnalysisController {
   public ResponseEntity<String> processAnalysisThreeDSynchronously(
       @PathVariable("id") String threeDId, @RequestBody AnalysisThreeDRequest threeDRequest) {
     warnDeprecated("POST /geo-jobs/3d/{id}/sync", "POST /geo-jobs/3d/{id}");
-    return analysisBridge.processThreeDSynchronously(threeDId, threeDRequest);
+    return analysisBridge.processThreeD(threeDId, threeDRequest);
   }
 
   @PostMapping("/3d/{id}")

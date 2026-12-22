@@ -51,24 +51,7 @@ class AnalysisBridgeTest {
   }
 
   @Test
-  void processDetection_posts_json_body_with_user_key() {
-    geoJobs
-        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1"))
-        .andExpect(method(POST))
-        .andExpect(header("x-api-key", USER_API_KEY))
-        .andExpect(content().json("{\"emailReceiver\":\"a@b.c\",\"zoneName\":\"zone\"}"))
-        .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
-
-    var response =
-        subject.processDetection(
-            "det-1", new AnalysisCreateDetection().emailReceiver("a@b.c").zoneName("zone"));
-
-    assertEquals(DETECTION_JSON, response.getBody());
-    geoJobs.verify();
-  }
-
-  @Test
-  void processDetectionSynchronously_posts_json_body_with_user_key_and_encoded_id() {
+  void processDetection_posts_json_body_with_user_key_and_encoded_id() {
     geoJobs
         .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det%201/sync"))
         .andExpect(method(POST))
@@ -78,7 +61,7 @@ class AnalysisBridgeTest {
         .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
 
     var response =
-        subject.processDetectionSynchronously(
+        subject.processDetection(
             "det 1", new AnalysisCreateDetection().emailReceiver("a@b.c").zoneName("zone"));
 
     assertEquals(DETECTION_JSON, response.getBody());
@@ -87,7 +70,7 @@ class AnalysisBridgeTest {
   }
 
   @Test
-  void processDetectionSynchronously_forwards_the_analysis_project() {
+  void processDetection_forwards_the_analysis_project() {
     geoJobs
         .expect(requestTo(ANALYSIS_BASE_URL + "/v1/detections/det-1/sync"))
         .andExpect(method(POST))
@@ -98,7 +81,7 @@ class AnalysisBridgeTest {
                         + "\"projectKey\":\"session-1\",\"externalReference\":\"crm-42\"}"))
         .andRespond(withSuccess(DETECTION_JSON, APPLICATION_JSON));
 
-    subject.processDetectionSynchronously(
+    subject.processDetection(
         "det-1",
         new AnalysisCreateDetection()
             .emailReceiver("a@b.c")
@@ -219,32 +202,6 @@ class AnalysisBridgeTest {
   @Test
   void processThreeD_posts_request_json() {
     geoJobs
-        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1"))
-        .andExpect(method(POST))
-        .andExpect(header("x-api-key", USER_API_KEY))
-        .andExpect(
-            content()
-                .json(
-                    "{\"delimitationObjectType\":\"BUILDING_ROOF\","
-                        + "\"delimitationType\":\"USER_DEFINED_DELIMITATION\","
-                        + "\"projectKey\":\"session-1\"}"))
-        .andRespond(withSuccess(THREE_D_JSON, APPLICATION_JSON));
-
-    var response =
-        subject.processThreeD(
-            "3d-1",
-            new AnalysisThreeDRequest()
-                .delimitationObjectType(AnalysisDelimitationObjectType.fromValue("BUILDING_ROOF"))
-                .delimitationType(AnalysisDelimitationType.USER_DEFINED_DELIMITATION)
-                .projectKey("session-1"));
-
-    assertEquals(THREE_D_JSON, response.getBody());
-    geoJobs.verify();
-  }
-
-  @Test
-  void processThreeDSynchronously_posts_request_json() {
-    geoJobs
         .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1/sync"))
         .andExpect(method(POST))
         .andExpect(header("x-api-key", USER_API_KEY))
@@ -256,7 +213,7 @@ class AnalysisBridgeTest {
         .andRespond(withSuccess(THREE_D_JSON, APPLICATION_JSON));
 
     var response =
-        subject.processThreeDSynchronously(
+        subject.processThreeD(
             "3d-1",
             new AnalysisThreeDRequest()
                 .delimitationObjectType(AnalysisDelimitationObjectType.fromValue("BUILDING_ROOF"))
@@ -267,7 +224,7 @@ class AnalysisBridgeTest {
   }
 
   @Test
-  void processThreeDSynchronously_forwards_the_analysis_project() {
+  void processThreeD_forwards_the_analysis_project() {
     geoJobs
         .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1/sync"))
         .andExpect(method(POST))
@@ -279,7 +236,7 @@ class AnalysisBridgeTest {
                         + "\"projectKey\":\"session-1\",\"externalReference\":\"crm-42\"}"))
         .andRespond(withSuccess(THREE_D_JSON, APPLICATION_JSON));
 
-    subject.processThreeDSynchronously(
+    subject.processThreeD(
         "3d-1",
         new AnalysisThreeDRequest()
             .delimitationObjectType(AnalysisDelimitationObjectType.fromValue("BUILDING_ROOF"))

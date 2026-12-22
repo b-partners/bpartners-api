@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import app.bpartners.api.endpoint.event.EventProducer;
 import app.bpartners.api.endpoint.event.model.AnalysisApiKeyCheckTriggered;
+import app.bpartners.api.endpoint.event.model.UserApiKeyRepairRequested;
 import app.bpartners.api.model.UserAnalysisApiKey;
 import app.bpartners.api.repository.UserAnalysisApiKeyRepository;
 import app.bpartners.api.repository.UserRepository;
@@ -35,7 +36,18 @@ class AnalysisApiKeyCheckTriggeredServiceTest {
   }
 
   @Test
-  void accept_without_enabled_key_does_not_call_geo_jobs() {
+  void accept_requests_a_repair_when_a_key_is_not_recognized() {
+    var key = UserAnalysisApiKey.builder().id("1").apiKey("key").enabled(true).build();
+    when(repository.getAllByUserId("user")).thenReturn(List.of(key));
+    when(api.isRecognized("key")).thenReturn(false);
+
+    subject.accept(new AnalysisApiKeyCheckTriggered("user"));
+
+    verify(eventProducer).accept(List.of(new UserApiKeyRepairRequested("user")));
+  }
+
+  @Test
+  void accept_without_enabled_key_does_not_call_analysis() {
     when(repository.getAllByUserId("user")).thenReturn(List.of());
 
     subject.accept(new AnalysisApiKeyCheckTriggered("user"));

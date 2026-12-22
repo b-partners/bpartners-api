@@ -94,6 +94,9 @@ public class HUser implements Serializable {
 
   private String apiKey;
 
+  @Column(name = "analysis_consumer_id")
+  private String analysisConsumerId;
+
   @Column(name = "promo_code_id")
   private String promoCodeId;
 

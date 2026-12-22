@@ -1,37 +1,42 @@
 package app.bpartners.api.service.event;
 
 import static java.util.UUID.randomUUID;
-import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.bpartners.api.endpoint.event.model.UserAnalysisApiKeyCreation;
 import app.bpartners.api.endpoint.event.model.UserAnalysisApiKeyDeactivation;
 import app.bpartners.api.endpoint.event.model.UserApiKeyRepairRequested;
-import app.bpartners.api.endpoint.event.model.UserApiKeySync;
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.UserAnalysisApiKey;
 import app.bpartners.api.repository.UserRepository;
+import app.bpartners.api.service.user.UserAnalysisApiKeyService;
 import app.bpartners.api.service.user.analysis.AnalysisApiKeyApi;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class UserApiKeyRepairRequestedServiceTest {
   UserRepository userRepositoryMock = mock();
   AnalysisApiKeyApi analysisApiKeyApiMock = mock();
-  UserApiKeySyncService apiKeySyncMock = mock();
+  UserAnalysisApiKeyService analysisKeyServiceMock = mock();
   UserAnalysisApiKeyCreationService analysisCreationMock = mock();
   UserAnalysisApiKeyDeactivationService analysisDeactivationMock = mock();
   UserApiKeyRepairRequestedService subject =
       new UserApiKeyRepairRequestedService(
           userRepositoryMock,
           analysisApiKeyApiMock,
-          apiKeySyncMock,
+          analysisKeyServiceMock,
           analysisCreationMock,
           analysisDeactivationMock);
+
+  String userId = randomUUID().toString();
 
   private static UserAnalysisApiKey enabledKey() {
     return UserAnalysisApiKey.builder()
@@ -41,36 +46,94 @@ class UserApiKeyRepairRequestedServiceTest {
         .build();
   }
 
-  @Test
-  void syncs_creates_then_deactivates_only_the_unknown_keys() {
-    var known = enabledKey();
-    var orphan = enabledKey();
-    var user = User.builder().id("user_id").analysisApiKeys(List.of(known, orphan)).build();
-    when(userRepositoryMock.getById("user_id")).thenReturn(user);
-    when(analysisApiKeyApiMock.isRecognized(known.getApiKey())).thenReturn(true);
-    when(analysisApiKeyApiMock.isRecognized(orphan.getApiKey())).thenReturn(false);
-
-    subject.accept(new UserApiKeyRepairRequested("user_id"));
-
-    var order = inOrder(apiKeySyncMock, analysisCreationMock, analysisDeactivationMock);
-    order.verify(apiKeySyncMock).accept(new UserApiKeySync("user_id"));
-    order.verify(analysisCreationMock).accept(new UserAnalysisApiKeyCreation("user_id"));
-    order
-        .verify(analysisDeactivationMock)
-        .accept(new UserAnalysisApiKeyDeactivation("user_id", orphan.getId()));
-    verify(analysisDeactivationMock, never())
-        .accept(new UserAnalysisApiKeyDeactivation("user_id", known.getId()));
+  private User userWith(UserAnalysisApiKey... keys) {
+    var user =
+        User.builder()
+            .id(userId)
+            .apiKey(randomUUID().toString())
+            .analysisApiKeys(List.of(keys))
+            .build();
+    when(userRepositoryMock.getById(userId)).thenReturn(user);
+    when(analysisKeyServiceMock.alignWithExistingConsumer(user)).thenReturn(Optional.of(user));
+    return user;
   }
 
   @Test
-  void deactivates_nothing_when_geo_jobs_knows_all_keys() {
-    var known = enabledKey();
-    var user = User.builder().id("user_id").analysisApiKeys(List.of(known)).build();
-    when(userRepositoryMock.getById("user_id")).thenReturn(user);
-    when(analysisApiKeyApiMock.isRecognized(known.getApiKey())).thenReturn(true);
+  void keeps_a_recognized_key_and_deactivates_only_the_unrecognized_ones() {
+    var recognized = enabledKey();
+    var unrecognized = enabledKey();
+    userWith(recognized, unrecognized);
+    when(analysisApiKeyApiMock.isRecognized(recognized.getApiKey())).thenReturn(true);
+    when(analysisApiKeyApiMock.isRecognized(unrecognized.getApiKey())).thenReturn(false);
 
-    subject.accept(new UserApiKeyRepairRequested("user_id"));
+    subject.accept(new UserApiKeyRepairRequested(userId));
 
-    verify(analysisDeactivationMock, never()).accept(any());
+    verify(analysisCreationMock, never()).accept(new UserAnalysisApiKeyCreation(userId));
+    verify(analysisDeactivationMock)
+        .accept(new UserAnalysisApiKeyDeactivation(userId, unrecognized.getId()));
+    verify(analysisDeactivationMock, never())
+        .accept(new UserAnalysisApiKeyDeactivation(userId, recognized.getId()));
+  }
+
+  @Test
+  void creates_an_analysis_key_before_deactivating_when_no_enabled_key_is_recognized() {
+    var unrecognized = enabledKey();
+    userWith(unrecognized);
+    when(analysisApiKeyApiMock.isRecognized(unrecognized.getApiKey())).thenReturn(false);
+
+    subject.accept(new UserApiKeyRepairRequested(userId));
+
+    var order = inOrder(analysisCreationMock, analysisDeactivationMock);
+    order.verify(analysisCreationMock).accept(new UserAnalysisApiKeyCreation(userId));
+    order
+        .verify(analysisDeactivationMock)
+        .accept(new UserAnalysisApiKeyDeactivation(userId, unrecognized.getId()));
+  }
+
+  @Test
+  void creates_an_analysis_key_when_the_user_has_no_enabled_key() {
+    var disabled = enabledKey();
+    disabled.setEnabled(false);
+    userWith(disabled);
+
+    subject.accept(new UserApiKeyRepairRequested(userId));
+
+    verify(analysisCreationMock).accept(new UserAnalysisApiKeyCreation(userId));
+    verifyNoInteractions(analysisApiKeyApiMock, analysisDeactivationMock);
+  }
+
+  @Test
+  void does_not_repair_a_user_without_existing_consumer() {
+    var unrecognized = enabledKey();
+    var user = userWith(unrecognized);
+    when(analysisKeyServiceMock.alignWithExistingConsumer(user)).thenReturn(Optional.empty());
+    when(analysisApiKeyApiMock.isRecognized(unrecognized.getApiKey())).thenReturn(false);
+
+    subject.accept(new UserApiKeyRepairRequested(userId));
+
+    verifyNoInteractions(analysisCreationMock, analysisDeactivationMock);
+  }
+
+  @Test
+  void generates_a_dashboard_api_key_when_the_user_has_none() {
+    var user = User.builder().id(userId).analysisApiKeys(List.of()).build();
+    when(userRepositoryMock.getById(userId)).thenReturn(user);
+
+    subject.accept(new UserApiKeyRepairRequested(userId));
+
+    var saved = ArgumentCaptor.forClass(User.class);
+    verify(userRepositoryMock).save(saved.capture());
+    assertNotNull(saved.getValue().getApiKey());
+  }
+
+  @Test
+  void keeps_the_dashboard_api_key_the_user_already_has() {
+    var recognized = enabledKey();
+    userWith(recognized);
+    when(analysisApiKeyApiMock.isRecognized(recognized.getApiKey())).thenReturn(true);
+
+    subject.accept(new UserApiKeyRepairRequested(userId));
+
+    verify(userRepositoryMock, never()).save(org.mockito.ArgumentMatchers.<User>any());
   }
 }

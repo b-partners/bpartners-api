@@ -25,4 +25,5 @@ public class HUserAnalysisApiKey {
   private Instant expirationDatetime;
   private String apiKey;
   private boolean enabled;
+  private Instant usageSyncedDatetime;
 }

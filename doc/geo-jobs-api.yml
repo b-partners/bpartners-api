@@ -1,10 +1,12 @@
 operations:
-  geoJobsDetectionSync:
+  analysisDetectionSync:
     post:
       tags:
         - GeoJobs
       summary: Process a detection synchronously
+      deprecated: true
       description: |
+        Deprecated, use `POST /geo-jobs/detections/{id}` instead.
         Bridge to the geo-jobs service `POST /detections/{id}/sync`. Requests and responses
         (status, body, content-type) are relayed as-is, see https://github.com/b-partners/geo-jobs.
         The call is made with the caller's own analysis api key.
@@ -12,23 +14,51 @@ operations:
       security:
         - BearerAuth: [ ]
       parameters:
-        - $ref: '#/components/parameters/GeoJobsDetectionId'
+        - $ref: '#/components/parameters/AnalysisDetectionId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GeoJobsCreateDetection'
+              $ref: '#/components/schemas/AnalysisCreateDetection'
       responses:
         200:
-          $ref: '#/components/responses/GeoJobsDetection'
+          $ref: '#/components/responses/AnalysisDetection'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-  geoJobsDetection:
+  analysisDetection:
+    post:
+      tags:
+        - GeoJobs
+      summary: Process a detection
+      description: |
+        Bridge to the analysis api `POST /v1/detections/{id}/sync`. Requests and responses
+        (status, body, content-type) are relayed as-is.
+        The call is made with the caller's own analysis api key.
+      operationId: processGeoJobsDetection
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - $ref: '#/components/parameters/AnalysisDetectionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisCreateDetection'
+      responses:
+        200:
+          $ref: '#/components/responses/AnalysisDetection'
+        400:
+          $ref: './api.yml#/components/responses/400'
+        403:
+          $ref: './api.yml#/components/responses/403'
+        500:
+          $ref: './api.yml#/components/responses/500'
     get:
       tags:
         - GeoJobs
@@ -41,17 +71,17 @@ operations:
       security:
         - BearerAuth: [ ]
       parameters:
-        - $ref: '#/components/parameters/GeoJobsDetectionId'
+        - $ref: '#/components/parameters/AnalysisDetectionId'
       responses:
         200:
-          $ref: '#/components/responses/GeoJobsDetection'
+          $ref: '#/components/responses/AnalysisDetection'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-  geoJobsDetectionRoofsProperties:
+  analysisDetectionRoofsProperties:
     put:
       tags:
         - GeoJobs
@@ -64,17 +94,17 @@ operations:
       security:
         - BearerAuth: [ ]
       parameters:
-        - $ref: '#/components/parameters/GeoJobsDetectionId'
+        - $ref: '#/components/parameters/AnalysisDetectionId'
       responses:
         200:
-          $ref: '#/components/responses/GeoJobsDetection'
+          $ref: '#/components/responses/AnalysisDetection'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-  geoJobsDetectionImage:
+  analysisDetectionImage:
     post:
       tags:
         - GeoJobs
@@ -87,7 +117,7 @@ operations:
       security:
         - BearerAuth: [ ]
       parameters:
-        - $ref: '#/components/parameters/GeoJobsDetectionId'
+        - $ref: '#/components/parameters/AnalysisDetectionId'
       requestBody:
         required: true
         content:
@@ -101,14 +131,14 @@ operations:
               format: binary
       responses:
         200:
-          $ref: '#/components/responses/GeoJobsDetection'
+          $ref: '#/components/responses/AnalysisDetection'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-  geoJobsDetectionPdf:
+  analysisDetectionPdf:
     post:
       tags:
         - GeoJobs
@@ -121,7 +151,7 @@ operations:
       security:
         - BearerAuth: [ ]
       parameters:
-        - $ref: '#/components/parameters/GeoJobsDetectionId'
+        - $ref: '#/components/parameters/AnalysisDetectionId'
       requestBody:
         required: true
         content:
@@ -131,14 +161,14 @@ operations:
               format: binary
       responses:
         200:
-          $ref: '#/components/responses/GeoJobsDetection'
+          $ref: '#/components/responses/AnalysisDetection'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-  geoJobsDetectionRooferEmail:
+  analysisDetectionRooferEmail:
     post:
       tags:
         - GeoJobs
@@ -151,28 +181,60 @@ operations:
       security:
         - BearerAuth: [ ]
       parameters:
-        - $ref: '#/components/parameters/GeoJobsDetectionId'
+        - $ref: '#/components/parameters/AnalysisDetectionId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GeoJobsProspect'
+              $ref: '#/components/schemas/AnalysisProspect'
       responses:
         200:
-          $ref: '#/components/responses/GeoJobsDetection'
+          $ref: '#/components/responses/AnalysisDetection'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-  geoJobsThreeDSync:
+  analysisDetectionNotifications:
+    post:
+      tags:
+        - GeoJobs
+      summary: Send the prospect informations of a detection by notification
+      description: |
+        Bridge to the analysis api `POST /v1/detections/{id}/notifications`, which replaces
+        `POST /geo-jobs/detections/{id}/roofer/email`. Requests and responses
+        (status, body, content-type) are relayed as-is.
+        The call is made with the caller's own analysis api key.
+      operationId: sendGeoJobsDetectionNotifications
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - $ref: '#/components/parameters/AnalysisDetectionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisProspect'
+      responses:
+        202:
+          description: Notification accepted
+        400:
+          $ref: './api.yml#/components/responses/400'
+        403:
+          $ref: './api.yml#/components/responses/403'
+        500:
+          $ref: './api.yml#/components/responses/500'
+  analysisThreeDSync:
     post:
       tags:
         - GeoJobs
       summary: Process a 3D request synchronously
+      deprecated: true
       description: |
+        Deprecated, use `POST /geo-jobs/3d/{id}` instead.
         Bridge to the geo-jobs service `POST /3d/{id}/sync`. Requests and responses
         (status, body, content-type) are relayed as-is, see https://github.com/b-partners/geo-jobs.
         The call is made with the caller's own analysis api key.
@@ -180,23 +242,52 @@ operations:
       security:
         - BearerAuth: [ ]
       parameters:
-        - $ref: '#/components/parameters/GeoJobsThreeDId'
+        - $ref: '#/components/parameters/AnalysisThreeDId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GeoJobsThreeDRequest'
+              $ref: '#/components/schemas/AnalysisThreeDRequest'
       responses:
         200:
-          $ref: '#/components/responses/GeoJobsThreeDResponseStatus'
+          $ref: '#/components/responses/AnalysisThreeDResponseStatus'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-  geoJobsThreeD:
+  analysisThreeD:
+    post:
+      tags:
+        - GeoJobs
+      summary: Process a 3D request
+      description: |
+        Bridge to the geo-jobs service `POST /3d/{id}/sync`, which replaces
+        `POST /geo-jobs/3d/{id}/sync`. Requests and responses
+        (status, body, content-type) are relayed as-is, see https://github.com/b-partners/geo-jobs.
+        The call is made with the caller's own analysis api key.
+      operationId: processGeoJobsThreeD
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - $ref: '#/components/parameters/AnalysisThreeDId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisThreeDRequest'
+      responses:
+        200:
+          $ref: '#/components/responses/AnalysisThreeDResponseStatus'
+        400:
+          $ref: './api.yml#/components/responses/400'
+        403:
+          $ref: './api.yml#/components/responses/403'
+        500:
+          $ref: './api.yml#/components/responses/500'
     get:
       tags:
         - GeoJobs
@@ -209,17 +300,17 @@ operations:
       security:
         - BearerAuth: [ ]
       parameters:
-        - $ref: '#/components/parameters/GeoJobsThreeDId'
+        - $ref: '#/components/parameters/AnalysisThreeDId'
       responses:
         200:
-          $ref: '#/components/responses/GeoJobsThreeDResponseStatus'
+          $ref: '#/components/responses/AnalysisThreeDResponseStatus'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-  geoJobsThreeDIntersections:
+  analysisThreeDIntersections:
     put:
       tags:
         - GeoJobs
@@ -232,27 +323,27 @@ operations:
       security:
         - BearerAuth: [ ]
       parameters:
-        - $ref: '#/components/parameters/GeoJobsThreeDId'
+        - $ref: '#/components/parameters/AnalysisThreeDId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GeoJobsCreateRoofIntersections'
+              $ref: '#/components/schemas/AnalysisCreateRoofIntersections'
       responses:
         200:
           description: The roof planes and the lines they meet on
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GeoJobsRoofIntersections'
+                $ref: '#/components/schemas/AnalysisRoofIntersections'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-  geoJobsCoverage:
+  analysisCoverage:
     get:
       tags:
         - GeoJobs
@@ -273,21 +364,21 @@ operations:
           schema:
             type: array
             items:
-              $ref: '#/components/schemas/GeoJobsCoverageType'
+              $ref: '#/components/schemas/AnalysisCoverageType'
       responses:
         200:
           description: The coverage of the location
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GeoJobsAreaCoverage'
+                $ref: '#/components/schemas/AnalysisAreaCoverage'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
           $ref: './api.yml#/components/responses/403'
         500:
           $ref: './api.yml#/components/responses/500'
-  geoJobsGeocode:
+  analysisGeocode:
     get:
       tags:
         - GeoJobs
@@ -309,7 +400,7 @@ operations:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GeoJobsFeature'
+                $ref: '#/components/schemas/AnalysisFeature'
         400:
           $ref: './api.yml#/components/responses/400'
         403:
@@ -318,43 +409,43 @@ operations:
           $ref: './api.yml#/components/responses/500'
 components:
   parameters:
-    GeoJobsDetectionId:
+    AnalysisDetectionId:
       name: id
       in: path
       required: true
       schema:
         type: string
-    GeoJobsThreeDId:
+    AnalysisThreeDId:
       name: id
       in: path
       required: true
       schema:
         type: string
   responses:
-    GeoJobsDetection:
+    AnalysisDetection:
       description: The detection
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/GeoJobsDetection'
-    GeoJobsThreeDResponseStatus:
+            $ref: '#/components/schemas/AnalysisDetection'
+    AnalysisThreeDResponseStatus:
       description: The 3D request and its status
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/GeoJobsThreeDResponseStatus'
+            $ref: '#/components/schemas/AnalysisThreeDResponseStatus'
   schemas:
-    GeoJobsFeature:
+    AnalysisFeature:
       type: object
       properties:
         type:
           type: string
           enum: [ Feature ]
         geometry:
-          $ref: '#/components/schemas/GeoJobsGeometry'
+          $ref: '#/components/schemas/AnalysisGeometry'
         properties:
-          $ref: '#/components/schemas/GeoJobsFeatureProperties'
-    GeoJobsGeometry:
+          $ref: '#/components/schemas/AnalysisFeatureProperties'
+    AnalysisGeometry:
       type: object
       properties:
         type:
@@ -364,13 +455,13 @@ components:
           type: array
           description: Nested positions, `[x, y]` for a Point, rings of positions for a Polygon, polygons of rings for a MultiPolygon
           items: { }
-    GeoJobsFeatureProperties:
+    AnalysisFeatureProperties:
       type: object
       properties:
         id: { type: string }
         feature_id: { type: string }
         zoom: { type: integer }
-    GeoJobsGeoServerParameter:
+    AnalysisGeoServerParameter:
       type: object
       properties:
         service: { type: string }
@@ -384,19 +475,19 @@ components:
         width: { type: integer }
         height: { type: integer }
         srs: { type: string }
-    GeoJobsGeoServerProperties:
+    AnalysisGeoServerProperties:
       type: object
       properties:
         geoServerUrl: { type: string }
         geoServerParameter:
-          $ref: '#/components/schemas/GeoJobsGeoServerParameter'
-    GeoJobsDetectableObjectModel:
+          $ref: '#/components/schemas/AnalysisGeoServerParameter'
+    AnalysisDetectableObjectModel:
       type: object
       properties:
         modelName:
           type: string
           description: e.g. BP_TOITURE, BP_REVETEMENT_OBSTACLE, BP_VEGETATION
-    GeoJobsDelimitationType:
+    AnalysisDelimitationType:
       type: string
       enum:
         - USER_DEFINED_DELIMITATION
@@ -405,12 +496,12 @@ components:
         - ROOF
         - ZONE
         - PARCEL
-    GeoJobsGeoJsonOutput:
+    AnalysisGeoJsonOutput:
       type: string
       enum:
         - GEO_JSON
         - ZIP
-    GeoJobsCreateDetection:
+    AnalysisCreateDetection:
       type: object
       required:
         - emailReceiver
@@ -419,21 +510,21 @@ components:
         emailReceiver: { type: string }
         zoneName: { type: string }
         geoServerProperties:
-          $ref: '#/components/schemas/GeoJobsGeoServerProperties'
+          $ref: '#/components/schemas/AnalysisGeoServerProperties'
         detectableObjectModel:
-          $ref: '#/components/schemas/GeoJobsDetectableObjectModel'
+          $ref: '#/components/schemas/AnalysisDetectableObjectModel'
         detectableObjectModelList:
           type: array
           items:
-            $ref: '#/components/schemas/GeoJobsDetectableObjectModel'
+            $ref: '#/components/schemas/AnalysisDetectableObjectModel'
         geoJsonZone:
           type: array
           items:
-            $ref: '#/components/schemas/GeoJobsFeature'
+            $ref: '#/components/schemas/AnalysisFeature'
         geoJsonDelimitationType:
-          $ref: '#/components/schemas/GeoJobsDelimitationType'
+          $ref: '#/components/schemas/AnalysisDelimitationType'
         geoJsonOutput:
-          $ref: '#/components/schemas/GeoJobsGeoJsonOutput'
+          $ref: '#/components/schemas/AnalysisGeoJsonOutput'
         needsImageOutput: { type: boolean }
         toNotify: { type: boolean }
         debugMode: { type: boolean }
@@ -443,7 +534,7 @@ components:
         externalReference:
           type: string
           description: Reference of the analysis project in the caller's own system, forwarded as received.
-    GeoJobsProspect:
+    AnalysisProspect:
       type: object
       properties:
         email: { type: string }
@@ -451,18 +542,18 @@ components:
         lastName: { type: string }
         phone: { type: string }
         address: { type: string }
-    GeoJobsDelimitationObjectType:
+    AnalysisDelimitationObjectType:
       type: string
       enum:
         - BUILDING_ROOF
         - BUILDING_ROOF_SEGMENT_FACE
-    GeoJobsLidarProcessorType:
+    AnalysisLidarProcessorType:
       type: string
       enum:
         - DEFAULT
         - SAFE_MODE
         - THREE_D_BAG_ROOFER
-    GeoJobsThreeDRequest:
+    AnalysisThreeDRequest:
       type: object
       required:
         - delimitations
@@ -472,14 +563,14 @@ components:
         delimitations:
           type: array
           items:
-            $ref: '#/components/schemas/GeoJobsFeature'
+            $ref: '#/components/schemas/AnalysisFeature'
         delimitationObjectType:
-          $ref: '#/components/schemas/GeoJobsDelimitationObjectType'
+          $ref: '#/components/schemas/AnalysisDelimitationObjectType'
         delimitationType:
-          $ref: '#/components/schemas/GeoJobsDelimitationType'
+          $ref: '#/components/schemas/AnalysisDelimitationType'
         complexityFactor: { type: number, format: double }
         lidarProcessorType:
-          $ref: '#/components/schemas/GeoJobsLidarProcessorType'
+          $ref: '#/components/schemas/AnalysisLidarProcessorType'
         knn: { type: integer }
         projectKey:
           type: string
@@ -487,20 +578,20 @@ components:
         externalReference:
           type: string
           description: Reference of the analysis project in the caller's own system, forwarded as received.
-    GeoJobsCreateRoofIntersections:
+    AnalysisCreateRoofIntersections:
       type: object
       description: The zone to read the roof under, a single Polygon in WGS84
       required:
         - feature
       properties:
         feature:
-          $ref: '#/components/schemas/GeoJobsFeature'
-    GeoJobsCoverageType:
+          $ref: '#/components/schemas/AnalysisFeature'
+    AnalysisCoverageType:
       type: string
       enum:
         - IMAGERY
         - LIDAR
-    GeoJobsStatus:
+    AnalysisStatus:
       type: object
       properties:
         progression:
@@ -511,16 +602,16 @@ components:
           enum: [ SUCCEEDED, FAILED, UNKNOWN, RETRYING ]
         message: { type: string }
         creationDatetime: { type: string, format: date-time }
-    GeoJobsDetectionStep:
+    AnalysisDetectionStep:
       type: object
       properties:
         name:
           type: string
           enum: [ REQUEST_ACCEPTED, TILING, MACHINE_DETECTION, POST_PROCESSING ]
         status:
-          $ref: '#/components/schemas/GeoJobsStatus'
+          $ref: '#/components/schemas/AnalysisStatus'
         updatedAt: { type: string, format: date-time }
-    GeoJobsTileInfo:
+    AnalysisTileInfo:
       type: object
       properties:
         size:
@@ -534,7 +625,7 @@ components:
             x: { type: integer }
             y: { type: integer }
             z: { type: integer }
-    GeoJobsRoofDelimiter:
+    AnalysisRoofDelimiter:
       type: object
       properties:
         roofSlopeInDegree: { type: number, format: double }
@@ -544,13 +635,13 @@ components:
           items:
             type: array
             items: { type: number, format: double }
-    GeoJobsDetection:
+    AnalysisDetection:
       allOf:
-        - $ref: '#/components/schemas/GeoJobsCreateDetection'
+        - $ref: '#/components/schemas/AnalysisCreateDetection'
       properties:
         id: { type: string }
         step:
-          $ref: '#/components/schemas/GeoJobsDetectionStep'
+          $ref: '#/components/schemas/AnalysisDetectionStep'
         geoJsonUrl: { type: string }
         shapeUrl: { type: string }
         excelUrl: { type: string }
@@ -561,27 +652,27 @@ components:
             width: { type: integer }
             height: { type: integer }
         imageTileInfoOrigin:
-          $ref: '#/components/schemas/GeoJobsTileInfo'
+          $ref: '#/components/schemas/AnalysisTileInfo'
         pdfUrl: { type: string }
         vggUrl: { type: string }
         addresses:
           type: array
           items: { type: string }
         roofDelimiter:
-          $ref: '#/components/schemas/GeoJobsRoofDelimiter'
+          $ref: '#/components/schemas/AnalysisRoofDelimiter'
         creationDatetime: { type: string, format: date-time }
-    GeoJobsCityJsonFileUrl:
+    AnalysisCityJsonFileUrl:
       type: object
       properties:
         id: { type: string }
         url: { type: string }
-    GeoJobsThreeDResponseStatus:
+    AnalysisThreeDResponseStatus:
       allOf:
-        - $ref: '#/components/schemas/GeoJobsThreeDRequest'
+        - $ref: '#/components/schemas/AnalysisThreeDRequest'
       properties:
         id: { type: string }
         status:
-          $ref: '#/components/schemas/GeoJobsStatus'
+          $ref: '#/components/schemas/AnalysisStatus'
         step:
           type: string
           enum: [ REQUEST_ACCEPTED, POINTS_CLOUD_PRE_PROCESSING, GEOMETRY_CONSTRUCTION, POST_PROCESSING ]
@@ -591,15 +682,15 @@ components:
         cityJsonFileUrls:
           type: array
           items:
-            $ref: '#/components/schemas/GeoJobsCityJsonFileUrl'
-    GeoJobsGeoPoint3D:
+            $ref: '#/components/schemas/AnalysisCityJsonFileUrl'
+    AnalysisGeoPoint3D:
       type: object
       required: [ longitude, latitude, altitude ]
       properties:
         longitude: { type: number, format: double }
         latitude: { type: number, format: double }
         altitude: { type: number, format: double }
-    GeoJobsRoofIntersectionsPlane:
+    AnalysisRoofIntersectionsPlane:
       type: object
       required: [ index, normal, pointsCount, rmseInMeters, slopeInDegrees, areaInSquareMeters ]
       properties:
@@ -616,8 +707,8 @@ components:
         delimitation:
           type: array
           items:
-            $ref: '#/components/schemas/GeoJobsGeoPoint3D'
-    GeoJobsRoofIntersectionCriteria:
+            $ref: '#/components/schemas/AnalysisGeoPoint3D'
+    AnalysisRoofIntersectionCriteria:
       type: object
       required: [ pointsCount, rmseInMeters, sigmaInMeters, support, purity ]
       properties:
@@ -627,7 +718,7 @@ components:
         support: { type: number, format: double }
         closureInMeters: { type: number, format: double }
         purity: { type: number, format: double }
-    GeoJobsRoofIntersection:
+    AnalysisRoofIntersection:
       type: object
       required: [ index, planes, kind, start, end, lengthInMeters, criteria, grade, failedCriteria ]
       properties:
@@ -641,12 +732,12 @@ components:
           type: string
           enum: [ RIDGE, HIP, VALLEY, OTHER ]
         start:
-          $ref: '#/components/schemas/GeoJobsGeoPoint3D'
+          $ref: '#/components/schemas/AnalysisGeoPoint3D'
         end:
-          $ref: '#/components/schemas/GeoJobsGeoPoint3D'
+          $ref: '#/components/schemas/AnalysisGeoPoint3D'
         lengthInMeters: { type: number, format: double }
         criteria:
-          $ref: '#/components/schemas/GeoJobsRoofIntersectionCriteria'
+          $ref: '#/components/schemas/AnalysisRoofIntersectionCriteria'
         grade:
           type: string
           enum: [ PERFECT, GOOD, TO_CHECK, REJECTED ]
@@ -655,7 +746,7 @@ components:
           items:
             type: string
             enum: [ POINTS, PLANARITY, POSITION, SUPPORT, CLOSURE, PURITY, LENGTH, KIND ]
-    GeoJobsRoofIntersections:
+    AnalysisRoofIntersections:
       type: object
       required: [ id, pointsDensityPerSquareMeter, planes, intersections ]
       properties:
@@ -665,12 +756,12 @@ components:
         planes:
           type: array
           items:
-            $ref: '#/components/schemas/GeoJobsRoofIntersectionsPlane'
+            $ref: '#/components/schemas/AnalysisRoofIntersectionsPlane'
         intersections:
           type: array
           items:
-            $ref: '#/components/schemas/GeoJobsRoofIntersection'
-    GeoJobsAreaCoverage:
+            $ref: '#/components/schemas/AnalysisRoofIntersection'
+    AnalysisAreaCoverage:
       type: object
       properties:
         position:
@@ -693,7 +784,7 @@ components:
             supportedDetectableModels:
               type: array
               items:
-                $ref: '#/components/schemas/GeoJobsDetectableObjectModel'
+                $ref: '#/components/schemas/AnalysisDetectableObjectModel'
         lidar:
           type: object
           properties:

@@ -18,4 +18,5 @@ public class UserAnalysisApiKey {
   private Instant expirationDatetime;
   @ToString.Exclude private String apiKey;
   private boolean enabled;
+  private Instant usageSyncedDatetime;
 }

@@ -72,3 +72,21 @@ Resources:
         EventBridgeParameters:
           DetailType: 'app.bpartners.api.endpoint.event.model.SubscriptionUpgradeExpirationTriggered'
           Source: 'app.bpartners.api.event1'
+
+  AnalysisUsageSyncTriggeredScheduler:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Description: Scheduler that trigger the sync of the projects from the requests monitored by
+        the analysis api
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      Name: !Join ['', [!Ref Env, -TriggerAnalysisUsageSync]]
+      ScheduleExpression: "rate(15 minutes)"
+      Target:
+        Arn: !Sub '{{resolve:ssm:/bpartners/${Env}/eventbridge/bus-arn}}'
+        RoleArn: !GetAtt ScheduledEventExecutionRole.Arn
+        DeadLetterConfig:
+          Arn: !Sub '{{resolve:ssm:/bpartners/${Env}/1/sqs/dead-letter-queue-arn}}'
+        EventBridgeParameters:
+          DetailType: 'app.bpartners.api.endpoint.event.model.AnalysisUsageSyncTriggered'
+          Source: 'app.bpartners.api.event1'

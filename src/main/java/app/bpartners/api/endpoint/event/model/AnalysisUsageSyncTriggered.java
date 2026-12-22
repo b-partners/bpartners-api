@@ -1,23 +1,17 @@
 package app.bpartners.api.endpoint.event.model;
 
 import java.time.Duration;
-import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
-import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 
-@AllArgsConstructor
 @NoArgsConstructor
 @ToString
 @EqualsAndHashCode(callSuper = false)
-@Getter
-public class UserApiKeySync extends PojaEvent {
-  private String userId;
-
+public class AnalysisUsageSyncTriggered extends PojaEvent {
   @Override
   public Duration maxConsumerDuration() {
-    return Duration.ofMinutes(2L);
+    return Duration.ofMinutes(5L);
   }
 
   @Override

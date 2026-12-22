@@ -303,6 +303,8 @@ public class SecurityConf {
                     .hasAnyRole(ADMIN_ROLE.getRole())
                     .requestMatchers(POST, "/subscriptionCalendarAlignmentTrigger")
                     .hasAnyRole(ADMIN_ROLE.getRole())
+                    .requestMatchers(POST, "/analysisApiKeyCheckTrigger")
+                    .hasAnyRole(ADMIN_ROLE.getRole())
                     .requestMatchers(POST, "/monthlyUpcomingDebitedCustomers/*/*")
                     .hasAnyRole(ADMIN_ROLE.getRole())
                     .requestMatchers(POST, "/users/defaultPaymentMethodBackfill")
@@ -857,27 +859,46 @@ public class SecurityConf {
                         new SelfUserMatcher(
                             GET, "/users/*/creditTransactions/*", authResourceProvider))
                     .authenticated()
-                    .requestMatchers(POST, "/geo-jobs/detections/*/sync")
+                    .requestMatchers(
+                        POST, "/geo-jobs/detections/*/sync", "/analysis/detections/*/sync")
                     .authenticated()
-                    .requestMatchers(GET, "/geo-jobs/detections/*")
+                    .requestMatchers(POST, "/geo-jobs/detections/*", "/analysis/detections/*")
                     .authenticated()
-                    .requestMatchers(PUT, "/geo-jobs/detections/*/roofs/properties")
+                    .requestMatchers(
+                        POST,
+                        "/geo-jobs/detections/*/notifications",
+                        "/analysis/detections/*/notifications")
                     .authenticated()
-                    .requestMatchers(POST, "/geo-jobs/detections/*/image")
+                    .requestMatchers(GET, "/geo-jobs/detections/*", "/analysis/detections/*")
                     .authenticated()
-                    .requestMatchers(POST, "/geo-jobs/detections/*/pdf")
+                    .requestMatchers(
+                        PUT,
+                        "/geo-jobs/detections/*/roofs/properties",
+                        "/analysis/detections/*/roofs/properties")
                     .authenticated()
-                    .requestMatchers(POST, "/geo-jobs/detections/*/roofer/email")
+                    .requestMatchers(
+                        POST, "/geo-jobs/detections/*/image", "/analysis/detections/*/image")
                     .authenticated()
-                    .requestMatchers(POST, "/geo-jobs/3d/*/sync")
+                    .requestMatchers(
+                        POST, "/geo-jobs/detections/*/pdf", "/analysis/detections/*/pdf")
                     .authenticated()
-                    .requestMatchers(GET, "/geo-jobs/3d/*")
+                    .requestMatchers(
+                        POST,
+                        "/geo-jobs/detections/*/roofer/email",
+                        "/analysis/detections/*/roofer/email")
                     .authenticated()
-                    .requestMatchers(PUT, "/geo-jobs/3d/*/intersections")
+                    .requestMatchers(POST, "/geo-jobs/3d/*/sync", "/analysis/3d/*/sync")
                     .authenticated()
-                    .requestMatchers(GET, "/geo-jobs/coverage")
+                    .requestMatchers(POST, "/geo-jobs/3d/*", "/analysis/3d/*")
                     .authenticated()
-                    .requestMatchers(GET, "/geo-jobs/geocode")
+                    .requestMatchers(GET, "/geo-jobs/3d/*", "/analysis/3d/*")
+                    .authenticated()
+                    .requestMatchers(
+                        PUT, "/geo-jobs/3d/*/intersections", "/analysis/3d/*/intersections")
+                    .authenticated()
+                    .requestMatchers(GET, "/geo-jobs/coverage", "/analysis/coverage")
+                    .authenticated()
+                    .requestMatchers(GET, "/geo-jobs/geocode", "/analysis/geocode")
                     .authenticated()
                     .requestMatchers("/llm/toiture")
                     .authenticated()
@@ -908,16 +929,33 @@ public class SecurityConf {
         new AntPathRequestMatcher("/geodata/lidar/caching/*", PUT.name()),
         new AntPathRequestMatcher("/geoserver/wms"),
         new AntPathRequestMatcher("/geo-jobs/detections/*/sync", POST.name()),
+        new AntPathRequestMatcher("/analysis/detections/*/sync", POST.name()),
+        new AntPathRequestMatcher("/geo-jobs/detections/*", POST.name()),
+        new AntPathRequestMatcher("/analysis/detections/*", POST.name()),
+        new AntPathRequestMatcher("/geo-jobs/detections/*/notifications", POST.name()),
+        new AntPathRequestMatcher("/analysis/detections/*/notifications", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*", GET.name()),
+        new AntPathRequestMatcher("/analysis/detections/*", GET.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*/roofs/properties", PUT.name()),
+        new AntPathRequestMatcher("/analysis/detections/*/roofs/properties", PUT.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*/image", POST.name()),
+        new AntPathRequestMatcher("/analysis/detections/*/image", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*/pdf", POST.name()),
+        new AntPathRequestMatcher("/analysis/detections/*/pdf", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/detections/*/roofer/email", POST.name()),
+        new AntPathRequestMatcher("/analysis/detections/*/roofer/email", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/3d/*/sync", POST.name()),
+        new AntPathRequestMatcher("/analysis/3d/*/sync", POST.name()),
+        new AntPathRequestMatcher("/geo-jobs/3d/*", POST.name()),
+        new AntPathRequestMatcher("/analysis/3d/*", POST.name()),
         new AntPathRequestMatcher("/geo-jobs/3d/*", GET.name()),
+        new AntPathRequestMatcher("/analysis/3d/*", GET.name()),
         new AntPathRequestMatcher("/geo-jobs/3d/*/intersections", PUT.name()),
+        new AntPathRequestMatcher("/analysis/3d/*/intersections", PUT.name()),
         new AntPathRequestMatcher("/geo-jobs/coverage", GET.name()),
+        new AntPathRequestMatcher("/analysis/coverage", GET.name()),
         new AntPathRequestMatcher("/geo-jobs/geocode", GET.name()),
+        new AntPathRequestMatcher("/analysis/geocode", GET.name()),
         // records read and written by the roof-analyser library
         new AntPathRequestMatcher("/users/*/accounts", GET.name()),
         new AntPathRequestMatcher("/users/*/accounts/*/accountHolders", GET.name()),

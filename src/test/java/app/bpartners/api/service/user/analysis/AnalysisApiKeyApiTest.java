@@ -23,6 +23,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import app.bpartners.api.endpoint.RestTemplateConf;
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.exception.ApiException;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -37,7 +38,7 @@ class AnalysisApiKeyApiTest {
   AnalysisApiKeyApi subject = new AnalysisApiKeyApi(BASE_URL + "/", ADMIN_KEY, restTemplate);
 
   @Test
-  void the_user_becomes_a_consumer_of_analysis_then_gets_a_key() {
+  void a_consumer_unknown_to_analysis_is_created_then_gets_a_key() {
     var userId = randomUUID().toString();
     var user =
         User.builder()
@@ -47,6 +48,11 @@ class AnalysisApiKeyApiTest {
             .lastName("Doe")
             .email("john@doe.com")
             .build();
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + userId))
+        .andExpect(method(GET))
+        .andExpect(header("x-api-key", ADMIN_KEY))
+        .andRespond(withStatus(NOT_FOUND).contentType(APPLICATION_JSON).body("{}"));
     analysis
         .expect(requestTo(BASE_URL + "/v1/consumers/" + userId))
         .andExpect(method(PUT))
@@ -64,6 +70,63 @@ class AnalysisApiKeyApiTest {
     var created = subject.createAnalysisApiKeys(user);
 
     assertEquals("user-key", created.getFirst().getKey());
+    analysis.verify();
+  }
+
+  @Test
+  void an_existing_consumer_is_not_replaced_when_it_gets_a_key() {
+    var consumerId = randomUUID().toString();
+    var user = User.builder().id(randomUUID().toString()).analysisConsumerId(consumerId).build();
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + consumerId))
+        .andExpect(method(GET))
+        .andRespond(withSuccess("{\"id\":\"" + consumerId + "\"}", APPLICATION_JSON));
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers/" + consumerId + "/api-keys"))
+        .andExpect(method(POST))
+        .andRespond(withSuccess("{\"id\":\"k1\",\"key\":\"user-key\"}", APPLICATION_JSON));
+
+    assertEquals("user-key", subject.createAnalysisApiKeys(user).getFirst().getKey());
+    analysis.verify();
+  }
+
+  @Test
+  void the_consumer_having_an_email_is_found_with_the_email_in_lower_case() {
+    var consumerId = randomUUID().toString();
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers?email=john@doe.com&page=1&pageSize=2"))
+        .andExpect(method(GET))
+        .andExpect(header("x-api-key", ADMIN_KEY))
+        .andRespond(withSuccess("[{\"id\":\"" + consumerId + "\"}]", APPLICATION_JSON));
+
+    assertEquals(Optional.of(consumerId), subject.findConsumerIdByEmail(" John@Doe.com "));
+    analysis.verify();
+  }
+
+  @Test
+  void no_consumer_is_found_for_an_unknown_or_a_blank_email() {
+    analysis
+        .expect(requestTo(BASE_URL + "/v1/consumers?email=nobody@doe.com&page=1&pageSize=2"))
+        .andRespond(withSuccess("[]", APPLICATION_JSON));
+
+    assertEquals(Optional.empty(), subject.findConsumerIdByEmail("nobody@doe.com"));
+    assertEquals(Optional.empty(), subject.findConsumerIdByEmail("  "));
+    assertEquals(Optional.empty(), subject.findConsumerIdByEmail(null));
+    analysis.verify();
+  }
+
+  @Test
+  void a_created_consumer_has_a_new_uuid_and_the_data_of_the_user() {
+    var user = User.builder().firstName("John").lastName("Doe").email("john@doe.com").build();
+    analysis
+        .expect(requestTo(org.hamcrest.Matchers.startsWith(BASE_URL + "/v1/consumers/")))
+        .andExpect(method(PUT))
+        .andExpect(jsonPath("$.email").value("john@doe.com"))
+        .andRespond(withSuccess("{}", APPLICATION_JSON));
+
+    var consumerId = subject.createConsumer(user);
+
+    assertEquals(consumerId, java.util.UUID.fromString(consumerId).toString());
     analysis.verify();
   }
 

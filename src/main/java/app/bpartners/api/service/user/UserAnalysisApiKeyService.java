@@ -1,9 +1,11 @@
 package app.bpartners.api.service.user;
 
-import static java.util.UUID.randomUUID;
+
+import static org.springframework.http.HttpStatus.CONFLICT;
 
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.UserAnalysisApiKey;
+import app.bpartners.api.model.exception.ApiException;
 import app.bpartners.api.repository.UserRepository;
 import app.bpartners.api.repository.implementation.UserAnalysisApiKeyRepositoryImpl;
 import app.bpartners.api.service.user.analysis.*;
@@ -41,13 +43,30 @@ public class UserAnalysisApiKeyService {
     return userAnalysisApiKeyRepositoryImpl.save(apiKeyToRevoke);
   }
 
-  /** The user, saved with a new analysis consumer id when it has none. */
+  /**
+   * The user, saved with the id of its analysis consumer when it has none: the consumer having its
+   * email if there is one, else a consumer created for it.
+   */
   public User withAnalysisConsumerId(User user) {
     if (user.getAnalysisConsumerId() != null) {
       return user;
     }
-    return userRepository.save(
-        user.toBuilder().analysisConsumerId(randomUUID().toString()).build());
+    var consumerId =
+        analysisApiKeyApi
+            .findConsumerIdByEmail(user.getEmail())
+            .orElseGet(() -> createConsumerOrTakeTheExistingOne(user));
+    return userRepository.save(user.toBuilder().analysisConsumerId(consumerId).build());
+  }
+
+  private String createConsumerOrTakeTheExistingOne(User user) {
+    try {
+      return analysisApiKeyApi.createConsumer(user);
+    } catch (ApiException e) {
+      if (!CONFLICT.equals(e.getStatusCode())) {
+        throw e;
+      }
+      return analysisApiKeyApi.findConsumerIdByEmail(user.getEmail()).orElseThrow(() -> e);
+    }
   }
 
   @SneakyThrows

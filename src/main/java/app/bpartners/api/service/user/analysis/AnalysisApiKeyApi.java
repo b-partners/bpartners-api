@@ -2,16 +2,20 @@ package app.bpartners.api.service.user.analysis;
 
 import static app.bpartners.api.model.exception.ApiException.ExceptionType.SERVER_EXCEPTION;
 import static java.time.Instant.now;
+import static java.util.UUID.randomUUID;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import app.bpartners.api.model.User;
 import app.bpartners.api.model.exception.ApiException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
@@ -19,6 +23,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Each user of the dashboard is a consumer of the analysis API, under its analysis consumer id,
@@ -42,18 +47,61 @@ public class AnalysisApiKeyApi {
     this.restTemplate = restTemplate;
   }
 
-  /** Creates the consumer of the user if it is unknown, then a key for it. */
+  /** The id of the analysis consumer having this email, if there is one. */
+  public Optional<String> findConsumerIdByEmail(String email) {
+    if (!StringUtils.hasText(email)) {
+      return Optional.empty();
+    }
+    var url =
+        UriComponentsBuilder.fromUriString(analysisBaseUrl + "/v1/consumers")
+            .queryParam("email", email.trim().toLowerCase())
+            .queryParam("page", 1)
+            .queryParam("pageSize", 2)
+            .build()
+            .toUri();
+    var consumers =
+        restTemplate
+            .exchange(
+                url,
+                GET,
+                new HttpEntity<>(adminHeaders()),
+                new ParameterizedTypeReference<List<Map<String, Object>>>() {})
+            .getBody();
+    return consumers == null
+        ? Optional.empty()
+        : consumers.stream()
+            .map(consumer -> consumer.get("id"))
+            .filter(Objects::nonNull)
+            .map(Object::toString)
+            .findFirst();
+  }
+
+  /** Creates the consumer of the user under a new id, which is returned. */
+  public String createConsumer(User user) {
+    var consumerId = randomUUID().toString();
+    putConsumer(consumerId, user);
+    return consumerId;
+  }
+
+  /** A key for the consumer of the user, which is created first when analysis does not know it. */
   public List<CreatedAnalysisApiKey> createAnalysisApiKeys(User user) {
     if (user.getAnalysisConsumerId() == null) {
       throw new ApiException(
           SERVER_EXCEPTION, user.describe() + " has no analysis consumer id yet");
     }
     var consumerUrl = analysisBaseUrl + "/v1/consumers/" + user.getAnalysisConsumerId();
-    restTemplate.exchange(
-        consumerUrl,
-        PUT,
-        new HttpEntity<>(consumerOf(user), adminHeaders()),
-        new ParameterizedTypeReference<Map<String, Object>>() {});
+    try {
+      restTemplate.exchange(
+          consumerUrl,
+          GET,
+          new HttpEntity<>(adminHeaders()),
+          new ParameterizedTypeReference<Map<String, Object>>() {});
+    } catch (ApiException e) {
+      if (!NOT_FOUND.equals(e.getStatusCode())) {
+        throw e;
+      }
+      putConsumer(user.getAnalysisConsumerId(), user);
+    }
 
     var created =
         restTemplate
@@ -113,6 +161,14 @@ public class AnalysisApiKeyApi {
     restTemplate.exchange(
         keysUrl + "/" + keyId, DELETE, new HttpEntity<>(adminHeaders()), Void.class);
     return new RevokedAnalysisApiKey(apiKeyToRevoke, now());
+  }
+
+  private void putConsumer(String consumerId, User user) {
+    restTemplate.exchange(
+        analysisBaseUrl + "/v1/consumers/" + consumerId,
+        PUT,
+        new HttpEntity<>(consumerOf(user), adminHeaders()),
+        new ParameterizedTypeReference<Map<String, Object>>() {});
   }
 
   private Map<String, Object> consumerOf(User user) {

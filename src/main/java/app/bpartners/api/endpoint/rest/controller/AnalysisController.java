@@ -92,7 +92,14 @@ public class AnalysisController {
   @PostMapping("/3d/{id}/sync")
   public ResponseEntity<String> processAnalysisThreeDSynchronously(
       @PathVariable("id") String threeDId, @RequestBody GeoJobsThreeDRequest threeDRequest) {
+    warnDeprecated("POST /geo-jobs/3d/{id}/sync", "POST /geo-jobs/3d/{id}");
     return analysisBridge.processThreeDSynchronously(threeDId, threeDRequest);
+  }
+
+  @PostMapping("/3d/{id}")
+  public ResponseEntity<String> processAnalysisThreeD(
+      @PathVariable("id") String threeDId, @RequestBody GeoJobsThreeDRequest threeDRequest) {
+    return analysisBridge.processThreeD(threeDId, threeDRequest);
   }
 
   @GetMapping("/3d/{id}")

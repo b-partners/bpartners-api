@@ -230,7 +230,9 @@ operations:
       tags:
         - GeoJobs
       summary: Process a 3D request synchronously
+      deprecated: true
       description: |
+        Deprecated, use `POST /geo-jobs/3d/{id}` instead.
         Bridge to the geo-jobs service `POST /3d/{id}/sync`. Requests and responses
         (status, body, content-type) are relayed as-is, see https://github.com/b-partners/geo-jobs.
         The call is made with the caller's own analysis api key.
@@ -255,6 +257,35 @@ operations:
         500:
           $ref: './api.yml#/components/responses/500'
   geoJobsThreeD:
+    post:
+      tags:
+        - GeoJobs
+      summary: Process a 3D request
+      description: |
+        Bridge to the geo-jobs service `POST /3d/{id}`, which replaces
+        `POST /geo-jobs/3d/{id}/sync`. Requests and responses
+        (status, body, content-type) are relayed as-is, see https://github.com/b-partners/geo-jobs.
+        The call is made with the caller's own analysis api key.
+      operationId: processGeoJobsThreeD
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - $ref: '#/components/parameters/GeoJobsThreeDId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeoJobsThreeDRequest'
+      responses:
+        200:
+          $ref: '#/components/responses/GeoJobsThreeDResponseStatus'
+        400:
+          $ref: './api.yml#/components/responses/400'
+        403:
+          $ref: './api.yml#/components/responses/403'
+        500:
+          $ref: './api.yml#/components/responses/500'
     get:
       tags:
         - GeoJobs

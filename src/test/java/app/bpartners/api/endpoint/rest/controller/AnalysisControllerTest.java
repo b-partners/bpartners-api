@@ -200,6 +200,27 @@ class AnalysisControllerTest {
   }
 
   @Test
+  void post_three_d_binds_id_and_request() throws Exception {
+    when(analysisBridge.processThreeD(any(), any())).thenReturn(relayedJson());
+
+    mockMvc
+        .perform(
+            post("/geo-jobs/3d/3d-1")
+                .contentType(APPLICATION_JSON)
+                .content(
+                    "{\"delimitationObjectType\":\"BUILDING_ROOF\","
+                        + "\"delimitationType\":\"USER_DEFINED_DELIMITATION\","
+                        + "\"delimitations\":[{\"type\":\"Feature\","
+                        + "\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[1,2],[3,4]]]},"
+                        + "\"properties\":{\"id\":\"f1\",\"zoom\":20}}]}"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(RELAYED_JSON));
+
+    verify(analysisBridge)
+        .processThreeD(eq("3d-1"), argThat(AnalysisControllerTest::isTheSentThreeDRequest));
+  }
+
+  @Test
   void get_three_d_binds_id() throws Exception {
     when(analysisBridge.getThreeD(any())).thenReturn(relayedJson());
 

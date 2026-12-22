@@ -89,6 +89,11 @@ public class AnalysisBridge {
         POST, uriOf(DETECTIONS, detectionId, "roofer", "email"), jsonRequest(prospect));
   }
 
+  public ResponseEntity<String> processThreeD(
+      String threeDId, GeoJobsThreeDRequest threeDRequest) {
+    return callGeoJobs(POST, uriOf(THREE_D, threeDId), jsonRequest(threeDRequest));
+  }
+
   public ResponseEntity<String> processThreeDSynchronously(
       String threeDId, GeoJobsThreeDRequest threeDRequest) {
     return callGeoJobs(POST, uriOf(THREE_D, threeDId, "sync"), jsonRequest(threeDRequest));

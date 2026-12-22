@@ -217,6 +217,32 @@ class AnalysisBridgeTest {
   }
 
   @Test
+  void processThreeD_posts_request_json() {
+    geoJobs
+        .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1"))
+        .andExpect(method(POST))
+        .andExpect(header("x-api-key", USER_API_KEY))
+        .andExpect(
+            content()
+                .json(
+                    "{\"delimitationObjectType\":\"BUILDING_ROOF\","
+                        + "\"delimitationType\":\"USER_DEFINED_DELIMITATION\","
+                        + "\"projectKey\":\"session-1\"}"))
+        .andRespond(withSuccess(THREE_D_JSON, APPLICATION_JSON));
+
+    var response =
+        subject.processThreeD(
+            "3d-1",
+            new GeoJobsThreeDRequest()
+                .delimitationObjectType(GeoJobsDelimitationObjectType.fromValue("BUILDING_ROOF"))
+                .delimitationType(GeoJobsDelimitationType.USER_DEFINED_DELIMITATION)
+                .projectKey("session-1"));
+
+    assertEquals(THREE_D_JSON, response.getBody());
+    geoJobs.verify();
+  }
+
+  @Test
   void processThreeDSynchronously_posts_request_json() {
     geoJobs
         .expect(requestTo(ANALYSIS_BASE_URL + "/v1/3d/3d-1/sync"))

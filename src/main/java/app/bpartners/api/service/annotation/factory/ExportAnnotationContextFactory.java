@@ -175,7 +175,8 @@ public class ExportAnnotationContextFactory {
       return;
     }
 
-    var mainImage3DUri = base64ToUri(annotation3DImages.main());
+    var mainImage3DUri =
+        annotation3DImages.main() == null ? null : base64ToUri(annotation3DImages.main());
     var subImages3DUris =
         annotation3DImages.subs().stream().map(ImageUriUtils::base64ToUri).toList();
     var pansScreenshootImages3D = itemImagesResolver.pans(annotation3D);

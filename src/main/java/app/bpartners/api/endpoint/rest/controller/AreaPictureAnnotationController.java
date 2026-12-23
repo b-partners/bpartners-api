@@ -7,6 +7,7 @@ import app.bpartners.api.endpoint.rest.mapper.ExportAreaPictureAnnotationRestMap
 import app.bpartners.api.endpoint.rest.model.*;
 import app.bpartners.api.endpoint.rest.security.AuthProvider;
 import app.bpartners.api.endpoint.rest.validator.ConverterValidator;
+import app.bpartners.api.endpoint.rest.validator.ExportAreaPictureAnnotationValidator;
 import app.bpartners.api.model.BoundedPageSize;
 import app.bpartners.api.model.PageFromOne;
 import app.bpartners.api.service.annotation.AreaPictureAnnotationConverter;
@@ -30,6 +31,7 @@ public class AreaPictureAnnotationController {
   private final AreaPictureAnnotationConverter areaPictureAnnotationConverter;
   private final ExportAreaPictureAnnotationRestMapper exportAnnotationMapper;
   private final ConverterValidator converterValidator;
+  private final ExportAreaPictureAnnotationValidator exportAreaPictureAnnotationValidator;
 
   @GetMapping("/accounts/{aId}/areaPictures/{areaPictureId}/annotations")
   public List<AreaPictureAnnotation> getAreaPictureAnnotations(
@@ -110,6 +112,7 @@ public class AreaPictureAnnotationController {
       @RequestPart(value = "data") ExportAreaPictureAnnotation annotation,
       @RequestPart(value = "globalImage3D", required = false) MultipartFile globalImage3D)
       throws IOException {
+    exportAreaPictureAnnotationValidator.accept(annotation);
     var userId = AuthProvider.getAuthenticatedUserId();
     byte[] globalImageBytes = globalImage3D != null ? globalImage3D.getBytes() : null;
     return service.exportAreaPictureAnnotationToPdf(

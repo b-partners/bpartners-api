@@ -12,6 +12,7 @@ import app.bpartners.api.endpoint.rest.model.ExportAreaPictureAnnotation;
 import app.bpartners.api.endpoint.rest.model.PreSignedURL;
 import app.bpartners.api.endpoint.rest.security.AuthProvider;
 import app.bpartners.api.endpoint.rest.validator.ConverterValidator;
+import app.bpartners.api.endpoint.rest.validator.ExportAreaPictureAnnotationValidator;
 import app.bpartners.api.model.BoundedPageSize;
 import app.bpartners.api.model.PageFromOne;
 import app.bpartners.api.service.annotation.AreaPictureAnnotationConverter;
@@ -29,6 +30,7 @@ class AreaPictureAnnotationControllerTest {
   AreaPictureAnnotationConverter areaPictureAnnotationConverterMock = mock();
   ConverterValidator converterValidatorMock = mock();
   ExportAreaPictureAnnotationRestMapper exportAnnotationMapperMock = mock();
+  ExportAreaPictureAnnotationValidator exportAnnotationValidatorMock = mock();
 
   AreaPictureAnnotationController subject =
       new AreaPictureAnnotationController(
@@ -36,7 +38,8 @@ class AreaPictureAnnotationControllerTest {
           mapperMock,
           areaPictureAnnotationConverterMock,
           exportAnnotationMapperMock,
-          converterValidatorMock);
+          converterValidatorMock,
+          exportAnnotationValidatorMock);
 
   @Test
   void export_area_picture_annotation_to_pdf_with_image_delegates_to_service() throws IOException {
@@ -60,6 +63,7 @@ class AreaPictureAnnotationControllerTest {
       var actual = subject.exportAreaPictureAnnotationToPdf(accountId, annotation, globalImage3D);
 
       assertEquals(expected, actual);
+      verify(exportAnnotationValidatorMock).accept(annotation);
     }
   }
 

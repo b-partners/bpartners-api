@@ -210,7 +210,9 @@ class SubscriptionUpgradeServiceTest {
             eq(MONTHLY),
             anchor.capture(),
             anyString());
-    assertEquals(LocalDate.of(2026, 11, 1).atStartOfDay(PARIS).toEpochSecond(), anchor.getValue());
+    assertEquals(
+        LocalDate.of(2026, 11, 1).atStartOfDay(java.time.ZoneOffset.UTC).toEpochSecond(),
+        anchor.getValue());
     verify(subscriptionService).cancelSubscriptionImmediately(OLD_STRIPE_SUBSCRIPTION_ID);
     verify(commitmentService)
         .switchTo(

@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -24,11 +25,10 @@ public class SubscriptionUpgradeTimeline {
 
   public Instant billingCycleAnchorOf(UserSubscriptionUpgrade upgrade) {
     var upgradeDate = upgrade.getUpgradeDatetime().atZone(PARIS).toLocalDate();
-    var firstPayment =
-        upgrade.getToBillingInterval() == YEARLY
-            ? upgradeDate.plusYears(1)
-            : temporalUtils.startOfMonthAfter(upgradeDate);
-    return firstPayment.atStartOfDay(PARIS).toInstant();
+    if (upgrade.getToBillingInterval() == YEARLY) {
+      return upgradeDate.plusYears(1).atStartOfDay(PARIS).toInstant();
+    }
+    return temporalUtils.startOfMonthAfter(upgradeDate).atStartOfDay(ZoneOffset.UTC).toInstant();
   }
 
   public Instant quoteExpirationOf(LocalDate upgradeDate) {

@@ -39,7 +39,6 @@ import com.stripe.service.CustomerService;
 import com.stripe.service.SubscriptionScheduleService;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -1391,7 +1390,7 @@ class SubscriptionServiceTest {
     var today = LocalDate.now();
     var firstFullBillingPeriodStart =
         today.getDayOfMonth() == 1 ? today : today.withDayOfMonth(1).plusMonths(1);
-    return firstFullBillingPeriodStart.atStartOfDay(ZoneId.of("Europe/Paris")).toEpochSecond();
+    return firstFullBillingPeriodStart.atStartOfDay(java.time.ZoneOffset.UTC).toEpochSecond();
   }
 
   @SneakyThrows

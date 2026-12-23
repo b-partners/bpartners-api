@@ -1,18 +1,12 @@
 package app.bpartners.api.model.mapper;
 
 import static app.bpartners.api.model.Money.fromMajor;
-import static java.util.UUID.randomUUID;
 
-import app.bpartners.api.endpoint.rest.model.EnableStatus;
-import app.bpartners.api.model.Money;
 import app.bpartners.api.model.Transaction;
 import app.bpartners.api.model.TransactionCategory;
 import app.bpartners.api.model.TransactionSupportingDocs;
-import app.bpartners.api.repository.connectors.transaction.TransactionConnector;
 import app.bpartners.api.repository.jpa.model.HInvoice;
 import app.bpartners.api.repository.jpa.model.HTransaction;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,23 +17,6 @@ import org.springframework.stereotype.Component;
 @AllArgsConstructor
 public class TransactionMapper {
   private final InvoiceMapper invoiceMapper;
-
-  // TODO: check if necessary to set ZoneId to Paris
-  public TransactionConnector toConnector(HTransaction entity) {
-    LocalDate transactionDate =
-        LocalDate.ofInstant(entity.getPaymentDateTime(), ZoneId.systemDefault());
-    Money amount = fromMajor(entity.getAmount());
-    return TransactionConnector.builder()
-        .id(String.valueOf(entity.getId()))
-        .amount(amount)
-        .currency(entity.getCurrency())
-        .label(entity.getLabel())
-        .transactionDate(transactionDate)
-        .updatedAt(transactionDate.atStartOfDay(ZoneId.systemDefault()).toInstant())
-        .side(entity.getSide())
-        .status(entity.getStatus())
-        .build();
-  }
 
   public HTransaction toEntity(Transaction domain, HInvoice invoiceEntity) {
 
@@ -54,21 +31,6 @@ public class TransactionMapper {
         .label(domain.getLabel())
         .enableStatus(domain.getEnableStatus())
         .invoice(invoiceEntity)
-        .build();
-  }
-
-  public HTransaction toEntity(String idAccount, TransactionConnector connector) {
-    return HTransaction.builder()
-        .id(String.valueOf(randomUUID()))
-        .idAccount(idAccount)
-        .amount(String.valueOf(connector.getAmount().getValue()))
-        .paymentDateTime(
-            connector.getTransactionDate().atStartOfDay(ZoneId.systemDefault()).toInstant())
-        .side(connector.getSide())
-        .status(connector.getStatus())
-        .currency(connector.getCurrency())
-        .label(connector.getLabel())
-        .enableStatus(EnableStatus.ENABLED)
         .build();
   }
 

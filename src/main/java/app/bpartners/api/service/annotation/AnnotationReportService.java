@@ -114,12 +114,8 @@ public class AnnotationReportService {
 
     RenderedImages annotation3DImages = null;
 
-    if (conf.isShowAnnotation3dPages()
-        && exportAnnotation.getThreeD() != null
-        && globalImage3D != null) {
-      byte[] compressedGlobalImage3D = imageCompressor.compressImage(globalImage3D);
-      annotation3DImages =
-          generateAnnotation3DImages(exportAnnotation.getThreeD(), compressedGlobalImage3D);
+    if (conf.isShowAnnotation3dPages() && exportAnnotation.getThreeD() != null) {
+      annotation3DImages = generateAnnotation3DImages(exportAnnotation.getThreeD(), globalImage3D);
     }
 
     return annotationReportPdfRenderer.apply(
@@ -128,7 +124,8 @@ public class AnnotationReportService {
 
   private RenderedImages generateAnnotation3DImages(
       ExportAreaPictureAnnotation3D annotation3D, byte[] globalImage3D) {
-    var mainImage3D = base64Image(globalImage3D);
+    var mainImage3D =
+        globalImage3D == null ? null : base64Image(imageCompressor.compressImage(globalImage3D));
     var subImages3D = new ArrayList<String>();
 
     for (var pan : annotation3D.getPans()) {

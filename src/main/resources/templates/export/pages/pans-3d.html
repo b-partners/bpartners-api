@@ -7,7 +7,7 @@
 
     <h2 class="annotation-information-title"> Informations détaillées sur les pans du bâtiment </h2>
 
-    <div class="image-wrapper" th:if="${pageStat.first}">
+    <div class="image-wrapper" th:if="${pageStat.first and mainImage3D != null}">
         <img alt="annotation-3d" class="main-image-3d" th:src="${mainImage3D}" />
     </div>
 

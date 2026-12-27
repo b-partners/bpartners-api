@@ -170,6 +170,11 @@ Resources:
                     iam:PassedToService:
                       - lambda.amazonaws.com
                       - scheduler.amazonaws.com
+              # CloudFormation expands the SAM template with this role, not with the one of GitHub
+              - Sid: SamTransform
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub 'arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31'
               - Sid: ReadArtifacts
                 Effect: Allow
                 Action: s3:GetObject

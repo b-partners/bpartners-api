@@ -12,14 +12,26 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Join [ '', [ bpartners-, !Ref Env, -ScheduledEventExecutionRole ] ]
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-runtime-boundary'
       AssumeRolePolicyDocument:
         Statement:
           - Effect: Allow
             Principal:
               Service: scheduler.amazonaws.com
             Action: 'sts:AssumeRole'
-      ManagedPolicyArns:
-        - 'arn:aws:iam::aws:policy/AdministratorAccess'
+      Policies:
+        - PolicyName: schedule-events
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: events:PutEvents
+                Resource: !Sub '{{resolve:ssm:/bpartners/${Env}/eventbridge/bus-arn}}'
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource:
+                  - !Sub '{{resolve:ssm:/bpartners/${Env}/1/sqs/dead-letter-queue-arn}}'
+                  - !Sub '{{resolve:ssm:/bpartners/${Env}/2/sqs/dead-letter-queue-arn}}'
 
   RefreshInvoiceSummaryScheduler:
     Type: AWS::Scheduler::Schedule

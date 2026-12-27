@@ -6,18 +6,120 @@ Parameters:
     Type: String
 
 Resources:
+  # Every permission below matches an AWS call made by the api: extend it along with the code
   ExecutionRole:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Join [ '', [ bpartners-, !Ref Env, -ExecutionRole ] ]
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-runtime-boundary'
       AssumeRolePolicyDocument:
+        Version: "2012-10-17"
         Statement:
           - Effect: Allow
             Principal:
               Service: lambda.amazonaws.com
             Action: 'sts:AssumeRole'
-      ManagedPolicyArns:
-        - 'arn:aws:iam::aws:policy/AdministratorAccess'
+      Policies:
+        - PolicyName: lambda-runtime
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Logs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${Env}-compute-bpartners-*'
+              - Sid: Tracing
+                Effect: Allow
+                Action:
+                  - xray:PutTraceSegments
+                  - xray:PutTelemetryRecords
+                Resource: '*'
+              - Sid: VpcAccess
+                Effect: Allow
+                Action:
+                  - ec2:CreateNetworkInterface
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeSubnets
+                  - ec2:DeleteNetworkInterface
+                  - ec2:AssignPrivateIpAddresses
+                  - ec2:UnassignPrivateIpAddresses
+                Resource: '*'
+              # The Lambda service needs VpcAccess, the code of the functions does not
+              - Sid: DenyVpcAccessToFunctionCode
+                Effect: Deny
+                Action:
+                  - ec2:CreateNetworkInterface
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeSubnets
+                  - ec2:DeleteNetworkInterface
+                  - ec2:AssignPrivateIpAddresses
+                  - ec2:UnassignPrivateIpAddresses
+                Resource: '*'
+                Condition:
+                  ArnLike:
+                    lambda:SourceFunctionArn: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Env}-compute-bpartners-*'
+        - PolicyName: api
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: BucketObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:AbortMultipartUpload
+                Resource:
+                  - !Sub 'arn:aws:s3:::{{resolve:ssm:/bpartners/${Env}/s3/bucket-name}}/*'
+                  - !Sub 'arn:aws:s3:::{{resolve:ssm:/bpartners/${Env}/s3/landing-bucket-name}}/*'
+              # Without it, S3 answers 403 instead of 404 on missing objects
+              - Sid: BucketList
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource:
+                  - !Sub 'arn:aws:s3:::{{resolve:ssm:/bpartners/${Env}/s3/bucket-name}}'
+                  - !Sub 'arn:aws:s3:::{{resolve:ssm:/bpartners/${Env}/s3/landing-bucket-name}}'
+              - Sid: ProduceEvents
+                Effect: Allow
+                Action: events:PutEvents
+                Resource: !Sub '{{resolve:ssm:/bpartners/${Env}/eventbridge/bus-arn}}'
+              - Sid: ConsumeEvents
+                Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:ChangeMessageVisibility
+                  - sqs:GetQueueAttributes
+                Resource:
+                  - !Sub '{{resolve:ssm:/bpartners/${Env}/1/sqs/mailbox-queue-arn}}'
+                  - !Sub '{{resolve:ssm:/bpartners/${Env}/2/sqs/mailbox-queue-arn}}'
+              - Sid: Users
+                Effect: Allow
+                Action:
+                  - cognito-idp:AdminCreateUser
+                  - cognito-idp:AdminDeleteUser
+                  - cognito-idp:ListUsers
+                Resource: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/{{resolve:ssm:/bpartners/${Env}/cognito/userpool-id}}'
+              - Sid: Emails
+                Effect: Allow
+                Action: ses:SendRawEmail
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: contact@birdia.fr #note: same as AWS_SES_SOURCE in template.yml
+              # These SNS actions do not support resource-level permissions
+              - Sid: PushNotificationEndpoints
+                Effect: Allow
+                Action:
+                  - sns:CreatePlatformEndpoint
+                  - sns:DeleteEndpoint
+                Resource: '*'
+              - Sid: GoogleServiceAccount
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/google/service-account'
 
   ExecutionRoleArnSSM:
     Type: AWS::SSM::Parameter

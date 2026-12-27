@@ -45,7 +45,8 @@ done
 4. Push the branch of the environment, check the `CD *` and `Health check infra` workflows, then test file
    upload, emails, user creation and push notifications.
 5. Once both environments work, delete the `*_AWS_ACCESS_KEY_ID` and `*_AWS_SECRET_ACCESS_KEY` secrets
-   (except `POJA_*`) and the matching IAM keys.
+   and the matching IAM keys. Keep `POJA_GH_TOKEN_FOR_CONVENTIONAL_CHANGELOG`, used by the releases, and the
+   other `POJA_*` secrets if `health-check-poja` is to be restored.
 
 In a new account, the network, event, bucket and database stacks and the `/bpartners/*` SSM parameters must
 exist before step 2.

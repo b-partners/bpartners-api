@@ -6,12 +6,10 @@ GitHub Actions holds no AWS key. Each job gets temporary credentials through OID
 |---|---|---|
 | `bpartners-<env>-github-deploy` | `cd-*` | update the stacks of `<env>` through the CloudFormation role |
 | `bpartners-<env>-github-ops` | health checks, version cleaning | read the API url, delete old Lambda versions |
-| `bpartners-<env>-github-snapshot` | scheduled snapshot | create and rotate the `<env>-snapshot-*` snapshots |
 | `bpartners-<env>-github-publish` | `publish-client` | publish to CodeArtifact |
 | `bpartners-<env>-cloudformation` | CloudFormation only | manage the resources of `<env>` |
 
-These roles only trust the branch named after `<env>`, except the snapshot role, which also trusts
-`preprod`: GitHub runs scheduled workflows from the default branch. **Both branches must be protected.**
+These roles only trust the branch named after `<env>`. **Both branches must be protected.**
 
 The roles of the Lambdas and of the scheduler carry the `bpartners-<env>-runtime-boundary` boundary.
 When the code calls a new AWS action, add it to `compute-permission-stack.yml` **and** to the boundary in
@@ -48,18 +46,28 @@ done
    and the matching IAM keys. Keep `POJA_GH_TOKEN_FOR_CONVENTIONAL_CHANGELOG`, used by the releases, and the
    other `POJA_*` secrets if `health-check-poja` is to be restored.
 
-In a new account, the network, event, bucket and database stacks and the `/bpartners/*` SSM parameters must
-exist before step 2.
+## Storage
+
+The files are in the bucket created by the `<env>-storage-bpartners` stack, whose name is in
+`/bpartners/<env>/s3/bucket-name`. The CI has no permission to create or change a bucket: there is one bucket
+per environment. Never deploy `storage-bucket-stack.yml` as `<env>-bucket-bpartners`, it would create a second one.
+
+The database is hosted by Neon. Do not update the `<env>-storage-bpartners` stack: it still declares the former
+RDS database, and would point `/bpartners/<env>/db/url` back to it.
 
 ## Network
 
-The network is shared and has no CI role: an administrator deploys it. `cd-network.yml` stops working when
-the keys are deleted. Review the change set before executing it:
+The VPC and its security group (`/bpartners/sg/id`) are not managed by a stack. Never deploy
+`network-stack.yml` or run `cd-network.yml` in the current account: it would create a second VPC.
+
+An administrator closes SSH and PostgreSQL to the internet on the existing group:
 
 ```bash
-aws cloudformation deploy --stack-name network-bpartners --template-file cf-stacks/network-stack.yml \
-  --no-execute-changeset
+SG=$(aws ssm get-parameter --name /bpartners/sg/id --query Parameter.Value --output text)
+for port in 22 5432; do
+  aws ec2 revoke-security-group-ingress --group-id $SG --protocol tcp --port $port --cidr 0.0.0.0/0
+done
 ```
 
-SSH and PostgreSQL are no longer open to `0.0.0.0/0`. The Lambdas still reach the database because they share
-its security group. Never attach that group to GeoServer or to any other exposed machine.
+This group allows all the traffic between its members: never attach it to GeoServer or to any other exposed
+machine.

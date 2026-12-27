@@ -8,10 +8,6 @@ Parameters:
   GitHubRepository:
     Type: String
     Default: b-partners/bpartners-api
-  DefaultBranch:
-    Type: String
-    Default: preprod
-    Description: GitHub runs the scheduled workflows from this branch
   CreateOidcProvider:
     Type: String
     AllowedValues: [ 'true', 'false' ]
@@ -90,6 +86,7 @@ Resources:
             Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/google/service-account'
 
   # Assumed by CloudFormation only: GitHub never holds these permissions directly
+  # No storage permission: the buckets hold the files of the users, a deployment never creates nor changes them
   CloudFormationRole:
     Type: AWS::IAM::Role
     Properties:
@@ -238,9 +235,6 @@ Resources:
                   - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/1/sqs/*'
                   - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/2/sqs/*'
                   - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/eventbridge/*'
-                  - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/s3/bucket-name'
-                  - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/db/url'
-                  - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/db/identifier'
         - PolicyName: events
           PolicyDocument:
             Version: "2012-10-17"
@@ -291,50 +285,6 @@ Resources:
                   - scheduler:DeleteSchedule
                   - scheduler:GetSchedule
                 Resource: !Sub 'arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/${Env}-*'
-        # Neither the buckets nor the database can be deleted, nor their content read, by a deployment
-        - PolicyName: storage
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Sid: Buckets
-                Effect: Allow
-                Action:
-                  - s3:CreateBucket
-                  - s3:ListBucket
-                  - s3:GetBucket*
-                  - s3:Get*Configuration
-                  - s3:PutBucketVersioning
-                  - s3:PutBucketPublicAccessBlock
-                  - s3:PutBucketCORS
-                  - s3:PutBucketTagging
-                Resource: !Sub 'arn:aws:s3:::${Env}-*-bpartners-bucket-*'
-              - Sid: Database
-                Effect: Allow
-                Action:
-                  - rds:CreateDBInstance
-                  - rds:RestoreDBInstanceFromDBSnapshot
-                  - rds:ModifyDBInstance
-                  - rds:CreateDBSubnetGroup
-                  - rds:ModifyDBSubnetGroup
-                  - rds:CreateDBParameterGroup
-                  - rds:ModifyDBParameterGroup
-                  - rds:ResetDBParameterGroup
-                  - rds:AddTagsToResource
-                  - rds:RemoveTagsFromResource
-                Resource:
-                  - !Sub 'arn:aws:rds:${AWS::Region}:${AWS::AccountId}:db:${Env}-storage-bpartners-*'
-                  - !Sub 'arn:aws:rds:${AWS::Region}:${AWS::AccountId}:subgrp:bpartners-${Env}-subnet-group'
-                  - !Sub 'arn:aws:rds:${AWS::Region}:${AWS::AccountId}:pg:bpartners-${Env}-parameter-group'
-              - Sid: RestoreFromSnapshot
-                Effect: Allow
-                Action: rds:RestoreDBInstanceFromDBSnapshot
-                Resource: !Sub 'arn:aws:rds:${AWS::Region}:${AWS::AccountId}:snapshot:${Env}-*'
-              - Sid: DescribeDatabase
-                Effect: Allow
-                Action:
-                  - rds:Describe*
-                  - rds:ListTagsForResource
-                Resource: '*'
 
   DeployRole:
     Type: AWS::IAM::Role
@@ -378,8 +328,6 @@ Resources:
                   - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Env}-permission-bpartners/*'
                   - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Env}-event-bpartners/*'
                   - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Env}-scheduler-bpartners/*'
-                  - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Env}-bucket-bpartners/*'
-                  - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Env}-storage-bpartners/*'
               - Sid: SamTransform
                 Effect: Allow
                 Action: cloudformation:CreateChangeSet
@@ -437,44 +385,6 @@ Resources:
                   - lambda:ListVersionsByFunction
                   - lambda:DeleteFunction
                 Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Env}-compute-bpartners-*'
-
-  SnapshotRole:
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Sub 'bpartners-${Env}-github-snapshot'
-      AssumeRolePolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Effect: Allow
-            Principal:
-              Federated: !Sub 'arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
-            Action: sts:AssumeRoleWithWebIdentity
-            Condition:
-              StringEquals:
-                token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                # The scheduled snapshot of prod is run by GitHub from the default branch
-                token.actions.githubusercontent.com:sub:
-                  - !Sub 'repo:${GitHubRepository}:ref:refs/heads/${Env}'
-                  - !Sub 'repo:${GitHubRepository}:ref:refs/heads/${DefaultBranch}'
-      Policies:
-        - PolicyName: snapshot
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action: ssm:GetParameter
-                Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/db/identifier'
-              - Effect: Allow
-                Action: rds:DescribeDBSnapshots
-                Resource: '*'
-              - Effect: Allow
-                Action: rds:CreateDBSnapshot
-                Resource:
-                  - !Sub 'arn:aws:rds:${AWS::Region}:${AWS::AccountId}:db:*'
-                  - !Sub 'arn:aws:rds:${AWS::Region}:${AWS::AccountId}:snapshot:${Env}-snapshot-*'
-              - Effect: Allow
-                Action: rds:DeleteDBSnapshot
-                Resource: !Sub 'arn:aws:rds:${AWS::Region}:${AWS::AccountId}:snapshot:${Env}-snapshot-*'
 
   PublishClientRole:
     Type: AWS::IAM::Role

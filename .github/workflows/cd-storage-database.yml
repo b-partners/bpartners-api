@@ -1,11 +1,8 @@
 name: CD storage
 
 on:
-  push:
-    branches:
-      - 'prod'
-      - 'preprod'
-
+  # Not on push: the database moved to Neon, and an update of this stack would point /bpartners/<env>/db/url
+  # back to RDS. The deployment role has no permission on it
   workflow_dispatch:
     inputs:
       db_snapshot_identifier:

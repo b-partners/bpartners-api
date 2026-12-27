@@ -58,7 +58,7 @@ RDS database, and would point `/bpartners/<env>/db/url` back to it.
 ## Network
 
 The VPC and its security group (`/bpartners/sg/id`) are not managed by a stack. Never deploy
-`network-stack.yml` or run `cd-network.yml` in the current account: it would create a second VPC.
+`network-stack.yml` in the current account: it would create a second VPC.
 
 An administrator closes SSH and PostgreSQL to the internet on the existing group:
 

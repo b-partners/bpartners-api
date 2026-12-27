@@ -21,6 +21,10 @@ env:
   Env: prod
   AWS_REGION: eu-west-3
 
+permissions:
+  id-token: write
+  contents: read
+
 jobs:
   create-snapshot:
     runs-on: ubuntu-latest
@@ -30,26 +34,16 @@ jobs:
         run: |
           echo "Env=${{ inputs.target_env }}" >> $GITHUB_ENV
 
-      - name: Configure preprod AWS credentials
-        if: ${{ env.Env != 'prod' }}
-        uses: aws-actions/configure-aws-credentials@13d241b293754004c80624b5567555c4a39ffbe3
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
         with:
-          aws-access-key-id: ${{ secrets.PREPROD_AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.PREPROD_AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Configure prod AWS credentials
-        if: ${{ env.Env == 'prod' }}
-        uses: aws-actions/configure-aws-credentials@13d241b293754004c80624b5567555c4a39ffbe3
-        with:
-          aws-access-key-id: ${{ secrets.PROD_AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.PROD_AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: arn:aws:iam::${{ env.Env == 'prod' && vars.PROD_AWS_ACCOUNT_ID || vars.PREPROD_AWS_ACCOUNT_ID }}:role/bpartners-${{ env.Env }}-github-snapshot
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Get RDS Snapshot Count
         id: snapshot-count
         run: |
-          snapshot_count=$(aws rds describe-db-snapshots --region eu-west-3 --snapshot-type manual --query "length(DBSnapshots[?SnapshotType=='manual'])" --output text)
+          snapshot_count=$(aws rds describe-db-snapshots --region eu-west-3 --snapshot-type manual --query "length(DBSnapshots[?starts_with(DBSnapshotIdentifier, '$Env-snapshot-')])" --output text)
           echo "Snapshot Count: $snapshot_count"
           echo "##[set-output name=snapshot_count]$snapshot_count"
 
@@ -57,7 +51,7 @@ jobs:
         if: steps.snapshot-count.outputs.snapshot_count > 70
         id: get-oldest-snapshot
         run: |
-          oldest_snapshot=$(aws rds describe-db-snapshots --region eu-west-3 --snapshot-type manual | jq -r '.DBSnapshots | sort_by(.SnapshotCreateTime)[0].DBSnapshotIdentifier')
+          oldest_snapshot=$(aws rds describe-db-snapshots --region eu-west-3 --snapshot-type manual | jq -r --arg prefix "$Env-snapshot-" '.DBSnapshots | map(select(.DBSnapshotIdentifier | startswith($prefix))) | sort_by(.SnapshotCreateTime)[0].DBSnapshotIdentifier')
           echo "::set-output name=oldest_snapshot::$oldest_snapshot"
 
       - name: Delete RDS snapshot
@@ -66,7 +60,7 @@ jobs:
 
       - name: Get Time
         id: current-time
-        uses: nanzm/get-time-action@v1.1
+        uses: nanzm/get-time-action@5fb6a88787f272aeb246a10ebb8fabeb5f3c7b9c # v1.1
         with:
           timeZone: 3
           format: 'YYYY-MM-DD-HH-mm-ss'

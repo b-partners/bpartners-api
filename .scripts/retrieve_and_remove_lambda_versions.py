@@ -1,3 +1,5 @@
+import sys
+
 import boto3
 
 def get_all_lambda_functions():
@@ -36,8 +38,11 @@ def delete_old_lambda_versions(function_name):
             print(f"Deleting version {version_number} of Lambda function {function_name}")
             boto3.client('lambda').delete_function(FunctionName=function_name, Qualifier=version_number)
 
-def main():
-    functions = get_all_lambda_functions()
+def main(function_name_prefix):
+    functions = [
+        f for f in get_all_lambda_functions()
+        if f['FunctionName'].startswith(function_name_prefix)
+    ]
 
     for function in functions:
         function_name = function['FunctionName']
@@ -45,4 +50,6 @@ def main():
         delete_old_lambda_versions(function_name)
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) != 2 or not sys.argv[1]:
+        sys.exit("usage: retrieve_and_remove_lambda_versions.py <function-name-prefix>")
+    main(sys.argv[1])

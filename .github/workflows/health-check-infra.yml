@@ -9,6 +9,11 @@ on:
 
 env:
   AWS_REGION: eu-west-3
+  AWS_ACCOUNT_ID: ${{ github.ref_name == 'prod' && vars.PROD_AWS_ACCOUNT_ID || vars.PREPROD_AWS_ACCOUNT_ID }}
+
+permissions:
+  id-token: write
+  contents: read
 
 jobs:
   check-sync-stack:
@@ -16,11 +21,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4.1.6
-      - uses: hei-school/aws-credentials-setter@v1.0.3
+      - uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
         with:
-          secrets: ${{ toJSON(secrets) }}
-          region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/bpartners-${{ github.ref_name }}-github-ops
+          aws-region: ${{ env.AWS_REGION }}
 
       - run: sh .shell/checkHealth.sh ${{ github.ref_name }} /health/db
 
@@ -29,11 +35,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4.1.6
-      - uses: hei-school/aws-credentials-setter@v1.0.3
+      - uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
         with:
-          secrets: ${{ toJSON(secrets) }}
-          region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/bpartners-${{ github.ref_name }}-github-ops
+          aws-region: ${{ env.AWS_REGION }}
 
       - name: Check event stack 1
         run: sh .shell/checkAsyncStack.sh ${{ github.ref_name }} /health/event1
@@ -46,10 +53,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4.1.6
-      - uses: hei-school/aws-credentials-setter@v1.0.3
+      - uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
         with:
-          secrets: ${{ toJSON(secrets) }}
-          region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/bpartners-${{ github.ref_name }}-github-ops
+          aws-region: ${{ env.AWS_REGION }}
 
       - run: sh .shell/checkHealth.sh ${{ github.ref_name }} /health/bucket

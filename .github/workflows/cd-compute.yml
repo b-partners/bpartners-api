@@ -1,11 +1,6 @@
 name: CD compute
 
 on:
-  push:
-    branches:
-      - 'prod'
-      - 'preprod'
-
   workflow_dispatch:
     inputs:
       run_tests:

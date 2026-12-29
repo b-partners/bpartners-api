@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: bpartners - GitHub Actions deployment roles (OIDC). Deployed by an administrator, never by the CI
+Description: bpartners - GitHub Actions deployment roles (OIDC). Deployed by the CI, within the ceilings of github-bootstrap-stack.yml
 
 Parameters:
   Env:
@@ -8,28 +8,11 @@ Parameters:
   GitHubRepository:
     Type: String
     Default: b-partners/bpartners-api
-  CreateOidcProvider:
-    Type: String
-    AllowedValues: [ 'true', 'false' ]
-    Description: An AWS account holds a single GitHub OIDC provider. Set to false if it already exists
   CodeArtifactDomainOwner:
     Type: String
     Default: '688605879718'
 
-Conditions:
-  WithOidcProvider: !Equals [ !Ref CreateOidcProvider, 'true' ]
-
 Resources:
-  GitHubOidcProvider:
-    Type: AWS::IAM::OIDCProvider
-    Condition: WithOidcProvider
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      Url: https://token.actions.githubusercontent.com
-      ClientIdList:
-        - sts.amazonaws.com
-
   ArtifactBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
@@ -42,55 +25,13 @@ Resources:
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
 
-  # Ceiling of the roles created by the CI: whatever policy is pushed to the repository,
-  # a role carrying this boundary can never reach IAM, RDS, Lambda, other SSM parameters...
-  RuntimeBoundary:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      ManagedPolicyName: !Sub 'bpartners-${Env}-runtime-boundary'
-      PolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Effect: Allow
-            Action:
-              - s3:GetObject
-              - s3:PutObject
-              - s3:AbortMultipartUpload
-              - s3:ListBucket
-              - events:PutEvents
-              - sqs:SendMessage
-              - sqs:ReceiveMessage
-              - sqs:DeleteMessage
-              - sqs:ChangeMessageVisibility
-              - sqs:GetQueueAttributes
-              - cognito-idp:AdminCreateUser
-              - cognito-idp:AdminDeleteUser
-              - cognito-idp:ListUsers
-              - ses:SendRawEmail
-              - sns:CreatePlatformEndpoint
-              - sns:DeleteEndpoint
-              - logs:CreateLogGroup
-              - logs:CreateLogStream
-              - logs:PutLogEvents
-              - xray:PutTraceSegments
-              - xray:PutTelemetryRecords
-              - ec2:CreateNetworkInterface
-              - ec2:DescribeNetworkInterfaces
-              - ec2:DescribeSubnets
-              - ec2:DeleteNetworkInterface
-              - ec2:AssignPrivateIpAddresses
-              - ec2:UnassignPrivateIpAddresses
-            Resource: '*'
-          - Effect: Allow
-            Action: ssm:GetParameter
-            Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/google/service-account'
-
   # Assumed by CloudFormation only: GitHub never holds these permissions directly
   # No storage permission: the buckets hold the files of the users, a deployment never creates nor changes them
   CloudFormationRole:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub 'bpartners-${Env}-cloudformation'
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-deploy-ceiling'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -195,7 +136,14 @@ Resources:
                   - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-ScheduledEventExecutionRole'
                 Condition:
                   StringEquals:
-                    iam:PermissionsBoundary: !Ref RuntimeBoundary
+                    iam:PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-runtime-ceiling'
+              # Only removes permissions: replaces the former AdministratorAccess
+              - Sid: DetachManagedPolicies
+                Effect: Allow
+                Action: iam:DetachRolePolicy
+                Resource:
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-ExecutionRole'
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-ScheduledEventExecutionRole'
               - Sid: ManageRuntimeRoles
                 Effect: Allow
                 Action:
@@ -295,6 +243,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub 'bpartners-${Env}-github-deploy'
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-deploy-ceiling'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -363,6 +312,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub 'bpartners-${Env}-github-ops'
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-deploy-ceiling'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -395,6 +345,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub 'bpartners-${Env}-github-publish'
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-deploy-ceiling'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:

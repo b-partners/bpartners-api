@@ -1,0 +1,285 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: bpartners - Trust given to GitHub Actions. Deployed once by an administrator (.scripts/bootstrap.sh), never by the CI
+
+Parameters:
+  Env:
+    Type: String
+    AllowedValues: [ prod, preprod ]
+  GitHubRepository:
+    Type: String
+    Default: b-partners/bpartners-api
+  CodeArtifactDomainOwner:
+    Type: String
+    Default: '688605879718'
+
+Resources:
+  # Ceiling of the roles of the Lambdas and of the scheduler: whatever policy is pushed to the repository,
+  # a role carrying this boundary can never reach IAM, RDS, Lambda, other SSM parameters...
+  RuntimeCeiling:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub 'bpartners-${Env}-runtime-ceiling'
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:AbortMultipartUpload
+              - s3:ListBucket
+              - events:PutEvents
+              - sqs:SendMessage
+              - sqs:ReceiveMessage
+              - sqs:DeleteMessage
+              - sqs:ChangeMessageVisibility
+              - sqs:GetQueueAttributes
+              - cognito-idp:AdminCreateUser
+              - cognito-idp:AdminDeleteUser
+              - cognito-idp:ListUsers
+              - ses:SendRawEmail
+              - sns:CreatePlatformEndpoint
+              - sns:DeleteEndpoint
+              - logs:CreateLogGroup
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+              - xray:PutTraceSegments
+              - xray:PutTelemetryRecords
+              - ec2:CreateNetworkInterface
+              - ec2:DescribeNetworkInterfaces
+              - ec2:DescribeSubnets
+              - ec2:DeleteNetworkInterface
+              - ec2:AssignPrivateIpAddresses
+              - ec2:UnassignPrivateIpAddresses
+            Resource: '*'
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/google/service-account'
+
+  # Ceiling of the roles of github-deploy-stack.yml, which the CI creates by itself: whatever is pushed to the
+  # repository, they stay within the resources of the app and of the environment, and cannot change this stack
+  DeployCeiling:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub 'bpartners-${Env}-deploy-ceiling'
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: lambda:*
+            Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Env}-compute-bpartners-*'
+          - Effect: Allow
+            Action:
+              - lambda:CreateEventSourceMapping
+              - lambda:UpdateEventSourceMapping
+              - lambda:DeleteEventSourceMapping
+            Resource: '*'
+            Condition:
+              ArnLike:
+                lambda:FunctionArn: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Env}-compute-bpartners-*'
+          - Effect: Allow
+            Action:
+              - lambda:TagResource
+              - lambda:UntagResource
+              - lambda:ListTags
+            Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:event-source-mapping:*'
+          - Effect: Allow
+            Action:
+              - lambda:GetEventSourceMapping
+              - lambda:ListEventSourceMappings
+              - lambda:ListFunctions
+              - ec2:DescribeSecurityGroups
+              - ec2:DescribeSubnets
+              - ec2:DescribeVpcs
+              - ssm:DescribeParameters
+            Resource: '*'
+          - Effect: Allow
+            Action: iam:PassRole
+            Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-*ExecutionRole'
+            Condition:
+              StringEquals:
+                iam:PassedToService: [ lambda.amazonaws.com, scheduler.amazonaws.com ]
+          - Effect: Allow
+            Action: iam:PassRole
+            Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-cloudformation'
+            Condition:
+              StringEquals:
+                iam:PassedToService: cloudformation.amazonaws.com
+          - Effect: Allow
+            Action:
+              - iam:CreateRole
+              - iam:PutRolePolicy
+              - iam:DeleteRolePolicy
+              - iam:PutRolePermissionsBoundary
+            Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-*ExecutionRole'
+            Condition:
+              StringEquals:
+                iam:PermissionsBoundary: !Ref RuntimeCeiling
+          - Effect: Allow
+            Action:
+              - iam:GetRole
+              - iam:GetRolePolicy
+              - iam:ListRolePolicies
+              - iam:ListAttachedRolePolicies
+              - iam:ListRoleTags
+              - iam:UpdateRole
+              - iam:UpdateAssumeRolePolicy
+              - iam:TagRole
+              - iam:UntagRole
+              - iam:DeleteRole
+              - iam:DetachRolePolicy
+            Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-*ExecutionRole'
+          - Effect: Allow
+            Action: cloudformation:*
+            Resource:
+              - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Env}-compute-bpartners/*'
+              - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Env}-permission-bpartners/*'
+              - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Env}-event-bpartners/*'
+              - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Env}-scheduler-bpartners/*'
+              - !Sub 'arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31'
+          - Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:AbortMultipartUpload
+              - s3:ListBucket
+              - s3:GetBucketLocation
+            Resource:
+              - !Sub 'arn:aws:s3:::bpartners-${Env}-deploy-artifacts-${AWS::AccountId}'
+              - !Sub 'arn:aws:s3:::bpartners-${Env}-deploy-artifacts-${AWS::AccountId}/*'
+          - Effect: Allow
+            Action:
+              - ssm:GetParameter
+              - ssm:GetParameters
+            Resource:
+              - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/*'
+              - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/private/*'
+              - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/sg/id'
+              - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/sentry/dsn'
+          - Effect: Allow
+            Action:
+              - ssm:PutParameter
+              - ssm:DeleteParameter
+              - ssm:AddTagsToResource
+              - ssm:RemoveTagsFromResource
+              - ssm:ListTagsForResource
+            Resource:
+              - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/api/url'
+              - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/execution/role-arn'
+              - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/*/sqs/*'
+              - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/bpartners/${Env}/eventbridge/*'
+          - Effect: Allow
+            Action:
+              - sqs:*Queue
+              - sqs:GetQueue*
+              - sqs:SetQueueAttributes
+              - sqs:ListQueueTags
+            Resource: !Sub 'arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:${Env}-*-bpartners*'
+          - Effect: Allow
+            Action: events:*
+            Resource:
+              - !Sub 'arn:aws:events:${AWS::Region}:${AWS::AccountId}:event-bus/${Env}-bpartners'
+              - !Sub 'arn:aws:events:${AWS::Region}:${AWS::AccountId}:rule/${Env}-bpartners/*'
+              - !Sub 'arn:aws:events:${AWS::Region}:${AWS::AccountId}:archive/${Env}-bpartners-archive'
+          - Effect: Allow
+            Action: scheduler:*
+            Resource: !Sub 'arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/${Env}-*'
+          - Effect: Allow
+            Action: codeartifact:*
+            Resource:
+              - !Sub 'arn:aws:codeartifact:${AWS::Region}:${CodeArtifactDomainOwner}:domain/npm-bpartners-app'
+              - !Sub 'arn:aws:codeartifact:${AWS::Region}:${CodeArtifactDomainOwner}:repository/npm-bpartners-app/bpartners-store'
+              - !Sub 'arn:aws:codeartifact:${AWS::Region}:${CodeArtifactDomainOwner}:package/npm-bpartners-app/bpartners-store/npm/*'
+          - Effect: Allow
+            Action: sts:GetServiceBearerToken
+            Resource: '*'
+            Condition:
+              StringEquals:
+                sts:AWSServiceName: codeartifact.amazonaws.com
+
+  # Lets the CI create and update the roles of github-deploy-stack.yml, always under DeployCeiling.
+  # It can change neither itself nor the ceilings
+  RolesManagerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'bpartners-${Env}-github-roles'
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub 'arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubRepository}:ref:refs/heads/${Env}'
+      Policies:
+        - PolicyName: manage-deploy-roles
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Stack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:GetTemplate
+                  - cloudformation:GetTemplateSummary
+                Resource: !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Env}-github-bpartners/*'
+              - Sid: WriteOnlyRolesUnderTheCeiling
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:PutRolePermissionsBoundary
+                Resource:
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-github-deploy'
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-github-ops'
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-github-publish'
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-cloudformation'
+                Condition:
+                  StringEquals:
+                    iam:PermissionsBoundary: !Ref DeployCeiling
+              - Sid: ManageRoles
+                Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListRoleTags
+                  - iam:UpdateRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:DeleteRole
+                Resource:
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-github-deploy'
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-github-ops'
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-github-publish'
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:role/bpartners-${Env}-cloudformation'
+              # The former boundary, replaced by RuntimeCeiling
+              - Sid: DeleteFormerBoundary
+                Effect: Allow
+                Action:
+                  - iam:GetPolicy
+                  - iam:ListPolicyVersions
+                  - iam:ListEntitiesForPolicy
+                  - iam:DeletePolicyVersion
+                  - iam:DeletePolicy
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-runtime-boundary'
+              - Sid: ArtifactBucket
+                Effect: Allow
+                Action:
+                  - s3:CreateBucket
+                  - s3:ListBucket
+                  - s3:GetBucket*
+                  - s3:PutBucketPublicAccessBlock
+                Resource: !Sub 'arn:aws:s3:::bpartners-${Env}-deploy-artifacts-${AWS::AccountId}'

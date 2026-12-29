@@ -1,12 +1,9 @@
 name: CD event
 
 on:
-  push:
-    branches:
-      - 'prod'
-      - 'preprod'
-
   workflow_dispatch:
+
+  workflow_call:
 
 permissions:
   id-token: write

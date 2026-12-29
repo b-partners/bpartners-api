@@ -4,47 +4,43 @@ GitHub Actions holds no AWS key. Each job gets temporary credentials through OID
 
 | Role | Used by | Can |
 |---|---|---|
-| `bpartners-<env>-github-deploy` | `cd-*` | update the stacks of `<env>` through the CloudFormation role |
+| `bpartners-<env>-github-roles` | `cd-github-roles` | create and update the four roles below |
+| `bpartners-<env>-github-deploy` | the other `cd-*` | update the stacks of `<env>` through the CloudFormation role |
 | `bpartners-<env>-github-ops` | health checks, version cleaning | read the API url, delete old Lambda versions |
 | `bpartners-<env>-github-publish` | `publish-client` | publish to CodeArtifact |
 | `bpartners-<env>-cloudformation` | CloudFormation only | manage the resources of `<env>` |
 
 These roles only trust the branch named after `<env>`. **Both branches must be protected.**
 
-The roles of the Lambdas and of the scheduler carry the `bpartners-<env>-runtime-boundary` boundary.
-When the code calls a new AWS action, add it to `compute-permission-stack.yml` **and** to the boundary in
-`github-deploy-stack.yml`, then have an administrator redeploy the latter.
+## Automatic deployment
 
-## First installation
+A push on `preprod` or `prod` runs `cd.yml`, which deploys the environment named after the branch, in this order:
+roles of the CI, events, permissions of the Lambdas, then schedulers and api. A step that fails stops the ones that
+depend on it.
 
-Run by an administrator, for `preprod` first, then for `prod` once preprod is validated.
+The CI creates its own roles, so two ceilings keep a push from giving itself more:
+
+| Ceiling | Limits |
+|---|---|
+| `bpartners-<env>-deploy-ceiling` | the roles of `github-deploy-stack.yml` |
+| `bpartners-<env>-runtime-ceiling` | the roles of the Lambdas and of the scheduler |
+
+They are in `github-bootstrap-stack.yml`, which the CI cannot change. When the code calls a new AWS action, add it to
+`compute-permission-stack.yml`. If the ceiling does not allow it yet, add it there too and run the bootstrap again.
+
+## Bootstrap
+
+AWS has to trust GitHub a first time. An administrator runs this once per environment, right before the first push:
 
 ```bash
-ENV=preprod
-export AWS_REGION=eu-west-3
-
-# 1. OIDC, roles and artifact bucket. An account accepts a single GitHub provider:
-#    use CreateOidcProvider=false if this command lists token.actions.githubusercontent.com
-aws iam list-open-id-connect-providers
-aws cloudformation deploy --stack-name $ENV-github-bpartners \
-  --template-file cf-stacks/github-deploy-stack.yml --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides Env=$ENV CreateOidcProvider=true
-
-# 2. Replace AdministratorAccess. The CI cannot do it: it only edits roles that already have the boundary
-for s in permission:compute-permission scheduler:scheduler; do
-  aws cloudformation deploy --stack-name $ENV-${s%%:*}-bpartners \
-    --template-file cf-stacks/${s##*:}-stack.yml --capabilities CAPABILITY_NAMED_IAM \
-    --parameter-overrides Env=$ENV
-done
+AWS_PROFILE=<admin profile> .scripts/bootstrap.sh <aws-account-id> preprod prod
 ```
 
-3. In GitHub, **Settings > Secrets and variables > Actions > Variables**, create
-   `PREPROD_AWS_ACCOUNT_ID` and `PROD_AWS_ACCOUNT_ID` (same value if the account is shared).
-4. Push the branch of the environment, check the `CD *` and `Health check infra` workflows, then test file
-   upload, emails, user creation and push notifications.
-5. Once both environments work, delete the `*_AWS_ACCESS_KEY_ID` and `*_AWS_SECRET_ACCESS_KEY` secrets
-   and the matching IAM keys. Keep `POJA_GH_TOKEN_FOR_CONVENTIONAL_CHANGELOG`, used by the releases, and the
-   other `POJA_*` secrets if `health-check-poja` is to be restored.
+The script can be run again safely. In GitHub, **Settings > Secrets and variables > Actions > Variables**,
+`PREPROD_AWS_ACCOUNT_ID` and `PROD_AWS_ACCOUNT_ID` must hold the account of each environment.
+
+To install a new account, the SSM parameters `/bpartners/<env>/*`, the network and the file bucket must exist first:
+the CI does not create them.
 
 ## Storage
 

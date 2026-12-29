@@ -12,7 +12,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Join [ '', [ bpartners-, !Ref Env, -ScheduledEventExecutionRole ] ]
-      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-runtime-boundary'
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-runtime-ceiling'
       AssumeRolePolicyDocument:
         Statement:
           - Effect: Allow

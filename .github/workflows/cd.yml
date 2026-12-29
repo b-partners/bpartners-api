@@ -1,0 +1,40 @@
+name: CD
+
+on:
+  push:
+    branches:
+      - 'prod'
+      - 'preprod'
+
+  workflow_dispatch:
+
+# Two deployments of the same environment never overlap
+concurrency:
+  group: cd-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+# Each stack reads what the previous ones created
+jobs:
+  github-roles:
+    uses: ./.github/workflows/cd-github-roles.yml
+
+  event:
+    needs: [github-roles]
+    uses: ./.github/workflows/cd-event.yml
+
+  compute-permission:
+    needs: [event]
+    uses: ./.github/workflows/cd-compute-permission.yml
+
+  scheduler:
+    needs: [compute-permission]
+    uses: ./.github/workflows/cd-scheduler.yml
+
+  compute:
+    needs: [compute-permission]
+    uses: ./.github/workflows/cd-compute.yml
+    secrets: inherit

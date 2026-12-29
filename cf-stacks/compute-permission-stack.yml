@@ -11,7 +11,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Join [ '', [ bpartners-, !Ref Env, -ExecutionRole ] ]
-      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-runtime-boundary'
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/bpartners-${Env}-runtime-ceiling'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:

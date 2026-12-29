@@ -1,0 +1,39 @@
+name: CD github roles
+
+on:
+  workflow_dispatch:
+
+  workflow_call:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  cd-github-roles:
+    if: github.ref_name == 'prod' || github.ref_name == 'preprod'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 20
+
+    env:
+      AWS_REGION: eu-west-3
+      AWS_ACCOUNT_ID: ${{ github.ref_name == 'prod' && vars.PROD_AWS_ACCOUNT_ID || vars.PREPROD_AWS_ACCOUNT_ID }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+
+      # Created by .scripts/bootstrap.sh: if this step fails, the environment is not bootstrapped
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/bpartners-${{ github.ref_name }}-github-roles
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy the roles of the CI
+        run: |
+          aws cloudformation deploy --stack-name ${{ github.ref_name }}-github-bpartners \
+            --template-file cf-stacks/github-deploy-stack.yml --capabilities CAPABILITY_NAMED_IAM \
+            --no-fail-on-empty-changeset --parameter-overrides Env=${{ github.ref_name }}

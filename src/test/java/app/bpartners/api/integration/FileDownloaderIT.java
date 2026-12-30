@@ -25,6 +25,7 @@ public class FileDownloaderIT extends MockedThirdParties {
     assertNotNull(downloaded);
   }
 
+  @Disabled("TileExtender is deprecated and no longer used")
   @Test
   void file_downloader_post_ok() {
     var downloaded =

@@ -7,6 +7,7 @@ operations:
       description: |
         Bridge to the GeoServer WMS `GET ...?request=GetMap`. Requests and responses (status,
         content-type, image bytes) are relayed as-is. Only `request=GetMap` is bridged.
+        The API signs the request to the GeoServer itself: `token` and `expires` are not needed.
       operationId: getGeoserverWmsMap
       security:
         - BearerAuth: [ ]
@@ -23,8 +24,8 @@ operations:
         - { name: bbox, in: query, required: true, schema: { type: string, example: 'minX,minY,maxX,maxY' } }
         - { name: width, in: query, required: true, schema: { type: integer } }
         - { name: height, in: query, required: true, schema: { type: integer } }
-        - { name: token, in: query, schema: { type: string } }
-        - { name: expires, in: query, schema: { type: integer, format: int64 } }
+        - { name: token, in: query, deprecated: true, description: Ignored, schema: { type: string } }
+        - { name: expires, in: query, deprecated: true, description: Ignored, schema: { type: integer, format: int64 } }
       responses:
         200:
           description: The map image

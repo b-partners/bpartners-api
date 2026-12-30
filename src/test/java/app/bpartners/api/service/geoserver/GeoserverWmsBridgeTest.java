@@ -2,6 +2,8 @@ package app.bpartners.api.service.geoserver;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
@@ -15,28 +17,39 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import app.bpartners.api.service.bridge.DownstreamRelay;
+import app.bpartners.api.service.geoserver.SecureLinkTokenGenerator.SecureLinkToken;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
 class GeoserverWmsBridgeTest {
   private static final String WMS_URL = "http://geoserver.local/geoserver/cite/wms";
-  private static final String MINIMAL_GET_MAP_URL = WMS_URL + "?request=GetMap&layers=l";
+  private static final String SIGNATURE = "&token=signed&expires=1800003600";
+  private static final String MINIMAL_GET_MAP_URL =
+      WMS_URL + "?request=GetMap&layers=l" + SIGNATURE;
   private static final String MINIMAL_QUERY = "request=GetMap&layers=l";
   private static final String FULL_QUERY =
       "service=WMS&version=1.1.1&request=GetMap&layers=HautDeFrance%20All_5cm"
           + "&styles=&format=image%2Fjpeg&transparent=true&srs=EPSG%3A3857"
           + "&bbox=1.5%2C2.5%2C3.5%2C4.5&width=1024&height=1024"
-          + "&token=a%2Bb%3D&expires=1700000000";
+          + "&token=callers&expires=1700000000";
   private static final byte[] IMAGE = {(byte) 0x89, 'P', 'N', 'G', 0, 1, 2, (byte) 0xFF};
 
   RestTemplate restTemplate = new RestTemplate();
   MockRestServiceServer geoserver = MockRestServiceServer.bindTo(restTemplate).build();
+  SecureLinkTokenGenerator tokenGenerator = mock();
   GeoserverWmsBridge subject =
-      new GeoserverWmsBridge(WMS_URL + "/", new DownstreamRelay(restTemplate));
+      new GeoserverWmsBridge(WMS_URL + "/", new DownstreamRelay(restTemplate), tokenGenerator);
+
+  @BeforeEach
+  void setUp() {
+    when(tokenGenerator.generate("/geoserver/cite/wms"))
+        .thenReturn(new SecureLinkToken("signed", 1_800_003_600L));
+  }
 
   @Test
-  void getMap_forwards_given_params_exactly_as_received() {
+  void getMap_forwards_given_params_and_replaces_the_callers_token_with_its_own() {
     geoserver
         .expect(
             requestTo(
@@ -44,7 +57,7 @@ class GeoserverWmsBridgeTest {
                     + "?service=WMS&version=1.1.1&request=GetMap&layers=HautDeFrance%20All_5cm"
                     + "&styles=&format=image%2Fjpeg&transparent=true&srs=EPSG%3A3857"
                     + "&bbox=1.5%2C2.5%2C3.5%2C4.5&width=1024&height=1024"
-                    + "&token=a%2Bb%3D&expires=1700000000"))
+                    + SIGNATURE))
         .andExpect(method(GET))
         .andRespond(withSuccess(IMAGE, IMAGE_JPEG));
 
@@ -59,7 +72,7 @@ class GeoserverWmsBridgeTest {
   void getMap_forwards_an_encoded_bbox_unchanged() {
     var bbox = "bbox=260548.5%2C6250150.2%2C260668.5%2C6250270.2";
     geoserver
-        .expect(requestTo(WMS_URL + "?request=GetMap&" + bbox))
+        .expect(requestTo(WMS_URL + "?request=GetMap&" + bbox + SIGNATURE))
         .andRespond(withSuccess(IMAGE, IMAGE_JPEG));
 
     subject.getMap("request=GetMap&" + bbox);
@@ -70,7 +83,7 @@ class GeoserverWmsBridgeTest {
   @Test
   void getMap_forwards_plain_commas_and_plus_as_received() {
     geoserver
-        .expect(requestTo(WMS_URL + "?request=GetMap&bbox=1,2,3,4&layers=a+b"))
+        .expect(requestTo(WMS_URL + "?request=GetMap&bbox=1,2,3,4&layers=a+b" + SIGNATURE))
         .andRespond(withSuccess(IMAGE, IMAGE_JPEG));
 
     subject.getMap("request=GetMap&bbox=1,2,3,4&layers=a+b");

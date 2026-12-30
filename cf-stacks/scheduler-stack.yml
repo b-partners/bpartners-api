@@ -8,19 +8,6 @@ Conditions:
   IsProd: !Equals [!Ref Env, "prod"]
 
 Resources:
-  ScheduledEventExecutionRole:
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Join [ '', [ bpartners-, !Ref Env, -ScheduledEventExecutionRole ] ]
-      AssumeRolePolicyDocument:
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: scheduler.amazonaws.com
-            Action: 'sts:AssumeRole'
-      ManagedPolicyArns:
-        - 'arn:aws:iam::aws:policy/AdministratorAccess'
-
   RefreshInvoiceSummaryScheduler:
     Type: AWS::Scheduler::Schedule
     Properties:
@@ -31,7 +18,7 @@ Resources:
       ScheduleExpression: "cron(0 8,12,16 * * ? *)"
       Target:
         Arn: !Sub '{{resolve:ssm:/bpartners/${Env}/eventbridge/bus-arn}}'
-        RoleArn: !GetAtt ScheduledEventExecutionRole.Arn
+        RoleArn: !Sub '{{resolve:ssm:/bpartners/${Env}/scheduler/role-arn}}'
         DeadLetterConfig:
           Arn: !Sub '{{resolve:ssm:/bpartners/${Env}/1/sqs/dead-letter-queue-arn}}'
         EventBridgeParameters:
@@ -49,7 +36,7 @@ Resources:
       ScheduleExpressionTimezone: "Europe/Paris"
       Target:
         Arn: !Sub '{{resolve:ssm:/bpartners/${Env}/eventbridge/bus-arn}}'
-        RoleArn: !GetAtt ScheduledEventExecutionRole.Arn
+        RoleArn: !Sub '{{resolve:ssm:/bpartners/${Env}/scheduler/role-arn}}'
         DeadLetterConfig:
           Arn: !Sub '{{resolve:ssm:/bpartners/${Env}/2/sqs/dead-letter-queue-arn}}'
         EventBridgeParameters:
@@ -66,7 +53,7 @@ Resources:
       ScheduleExpression: "rate(15 minutes)"
       Target:
         Arn: !Sub '{{resolve:ssm:/bpartners/${Env}/eventbridge/bus-arn}}'
-        RoleArn: !GetAtt ScheduledEventExecutionRole.Arn
+        RoleArn: !Sub '{{resolve:ssm:/bpartners/${Env}/scheduler/role-arn}}'
         DeadLetterConfig:
           Arn: !Sub '{{resolve:ssm:/bpartners/${Env}/1/sqs/dead-letter-queue-arn}}'
         EventBridgeParameters:
@@ -84,7 +71,7 @@ Resources:
       ScheduleExpression: "rate(15 minutes)"
       Target:
         Arn: !Sub '{{resolve:ssm:/bpartners/${Env}/eventbridge/bus-arn}}'
-        RoleArn: !GetAtt ScheduledEventExecutionRole.Arn
+        RoleArn: !Sub '{{resolve:ssm:/bpartners/${Env}/scheduler/role-arn}}'
         DeadLetterConfig:
           Arn: !Sub '{{resolve:ssm:/bpartners/${Env}/1/sqs/dead-letter-queue-arn}}'
         EventBridgeParameters:

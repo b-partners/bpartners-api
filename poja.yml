@@ -1,3 +1,6 @@
+# TODO(to-revert): health-check-poja.yml is removed because the repository diverges from what poja generates
+#  (OIDC, least-privilege roles, closed ports) until poja is updated.
+#  Until then, do not commit a poja generation as is: it would bring back AdministratorAccess.
 compute:
   frontal_function_timeout: 30
   frontal_memory: 1024
